@@ -42,7 +42,11 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49
 .musician-control{display:grid;grid-template-columns:44px 1fr 44px;gap:7px}.musician-control input{text-align:center;font-weight:800}
 .step-btn{height:40px;border:1px solid var(--button-border);border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:22px;font-weight:800;cursor:pointer;touch-action:manipulation}
 .help{font-size:10px;color:var(--muted);margin-top:4px}
-.action-row{display:flex;justify-content:flex-end;margin-top:12px}
+.action-row{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px}
+.billing-status{flex:1 1 100%;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.billing-status:empty{display:none}
+.save-btn.update-btn{background:var(--accent-soft);color:var(--accent);border:1px solid var(--button-border)}
+body.dark .save-btn.update-btn{color:var(--accent)}
 .save-btn{height:40px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;font-weight:800;padding:0 15px;cursor:pointer}
 body.dark .save-btn{color:#10202a}
 .hero{background:var(--hero-bg);color:#fff;border-radius:12px;padding:14px 15px;margin-bottom:10px}.hero span{font-size:11px;color:var(--hero-muted)}.hero strong{display:block;font-size:30px;line-height:1.05;margin-top:3px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
@@ -129,7 +133,11 @@ body.dark .save-btn{color:#10202a}
           <div class="currency-input"><input id="cost7" type="number" min="0" step="0.01" value="0" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
         </div>
       </div>
-      <div class="action-row"><button class="save-btn" type="button" onclick="saveBilling()">Enregistrer</button></div>
+      <div class="action-row">
+        <div id="billingStatus" class="billing-status" role="status"></div>
+        <button id="saveBillingBtn" class="save-btn" type="button" onclick="saveBilling()">Enregistrer</button>
+        <button id="updateBillingBtn" class="save-btn update-btn" type="button" onclick="updateBilling()" hidden>Mettre à jour</button>
+      </div>
     </section>
 
     <div class="stack">
@@ -203,6 +211,7 @@ body.dark .save-btn{color:#10202a}
 <script>
 var rates={"La courte Swing":1200,"La Swing tout-terrain":1500,"La complète du Swing":1800};
 var HISTORY_KEY='tarification-history-v1';
+var activeBillingId=null;
 function byId(id){return document.getElementById(id)}
 function numberValue(id){var n=byId(id);if(!n)return 0;var v=parseFloat(String(n.value).replace(',','.'));return isNaN(v)?0:v}
 function euro(value){var n=isFinite(value)?value:0;try{return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n)}catch(e){return n.toFixed(2).replace('.',',')+' €'}}
@@ -230,10 +239,52 @@ function totalFromData(d){if(!d)return 0;var net=d.formula==='Autre'?Number(d.cu
 function readHistory(){try{var p=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(p)?p:[]}catch(e){return[]}}
 function writeHistory(h){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(h));return true}catch(e){alert("Impossible d'enregistrer l'historique dans ce navigateur.");return false}}
 function defaultBillingName(){var n=new Date();try{return'Facturation '+n.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return'Nouvelle facturation'}}
-function saveBilling(){var name=prompt('Nom de la facturation :',defaultBillingName());if(name===null)return;name=name.trim();if(!name){alert('Le nom ne peut pas être vide.');return}var data=currentBillingData(),history=readHistory();history.unshift({id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:name,savedAt:new Date().toISOString(),total:totalFromData(data),data:data});if(writeHistory(history)){renderHistory();byId('historyCard').classList.add('open')}}
-function loadBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item||!item.data)return;var d=item.data,f=d.formula||'La courte Swing',node=byId('formula');if(node){var exists=Array.prototype.some.call(node.options,function(o){return o.value===f});node.value=exists?f:'Autre'}byId('customRate').value=Number(d.customRate||0);byId('musicians').value=Number(d.musicians||0);byId('cost4').value=Number(d.cost4||0);byId('cost5').value=Number(d.cost5||0);byId('cost6').value=Number(d.cost6||0);byId('cost7').value=Number(d.cost7||0);byId('actual').value=Number(d.actual||0);formulaChanged();window.scrollTo(0,0)}
-function renameBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item)return;var name=prompt('Nouveau nom :',item.name||'Facturation');if(name===null)return;name=name.trim();if(!name){alert('Le nom ne peut pas être vide.');return}item.name=name;if(writeHistory(h))renderHistory()}
-function deleteBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item)return;if(!confirm('Supprimer « '+item.name+' » ?\n\nCette action est définitive.'))return;h=h.filter(function(e){return e.id!==id});if(writeHistory(h))renderHistory()}
+function setActiveBilling(item,message){
+  activeBillingId=item?item.id:null;
+  byId('updateBillingBtn').hidden=!item;
+  byId('saveBillingBtn').textContent=item?'Enregistrer une copie':'Enregistrer';
+  byId('billingStatus').textContent=message||(item?'Calcul chargé · '+item.name:'');
+}
+function saveBilling(){
+  var name=prompt('Nom de la facturation :',defaultBillingName());
+  if(name===null)return;
+  name=name.trim();
+  if(!name){alert('Le nom ne peut pas être vide.');return}
+  var data=currentBillingData(),history=readHistory();
+  var item={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:name,savedAt:new Date().toISOString(),total:totalFromData(data),data:data};
+  history.unshift(item);
+  if(writeHistory(history)){
+    setActiveBilling(item,'Calcul enregistré · '+item.name);
+    renderHistory();
+    byId('historyCard').classList.add('open');
+  }
+}
+function updateBilling(){
+  if(activeBillingId===null)return;
+  var history=readHistory();
+  var item=history.find(function(entry){return entry.id===activeBillingId});
+  if(!item){
+    setActiveBilling(null,'Ce calcul a été supprimé de l’historique.');
+    renderHistory();
+    return;
+  }
+  item.data=currentBillingData();
+  item.total=totalFromData(item.data);
+  item.savedAt=new Date().toISOString();
+  if(writeHistory(history)){
+    setActiveBilling(item,'Calcul mis à jour · '+item.name);
+    renderHistory();
+  }
+}
+function loadBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item||!item.data)return;var d=item.data,f=d.formula||'La courte Swing',node=byId('formula');if(node){var exists=Array.prototype.some.call(node.options,function(o){return o.value===f});node.value=exists?f:'Autre'}byId('customRate').value=Number(d.customRate||0);byId('musicians').value=Number(d.musicians||0);byId('cost4').value=Number(d.cost4||0);byId('cost5').value=Number(d.cost5||0);byId('cost6').value=Number(d.cost6||0);byId('cost7').value=Number(d.cost7||0);byId('actual').value=Number(d.actual||0);formulaChanged();setActiveBilling(item);window.scrollTo(0,0)}
+function renameBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item)return;var name=prompt('Nouveau nom :',item.name||'Facturation');if(name===null)return;name=name.trim();if(!name){alert('Le nom ne peut pas être vide.');return}item.name=name;if(writeHistory(h)){
+  if(item.id===activeBillingId)setActiveBilling(item);
+  renderHistory();
+}}
+function deleteBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item)return;if(!confirm('Supprimer « '+item.name+' » ?\n\nCette action est définitive.'))return;h=h.filter(function(e){return e.id!==id});if(writeHistory(h)){
+  if(id===activeBillingId)setActiveBilling(null);
+  renderHistory();
+}}
 function formatHistoryDate(v){var d=new Date(v);if(isNaN(d.getTime()))return'';try{return d.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return d.toLocaleString()}}
 function historyButton(label,className,handler){var b=document.createElement('button');b.type='button';b.className='history-btn'+(className?' '+className:'');b.textContent=label;b.addEventListener('click',handler);return b}
 function renderHistory(){var h=readHistory(),list=byId('historyList'),empty=byId('historyEmpty'),count=byId('historyCount');if(!list||!empty||!count)return;list.textContent='';empty.style.display=h.length?'none':'block';count.textContent=h.length?h.length+(h.length>1?' facturations':' facturation'):'';h.forEach(function(item){var row=document.createElement('div');row.className='history-item';var main=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('div'),date=document.createElement('span'),total=document.createElement('span');name.className='history-name';name.textContent=item.name||'Facturation';meta.className='history-meta';date.textContent=formatHistoryDate(item.savedAt);total.className='history-total';total.textContent='Total : '+euro(Number.isFinite(Number(item.total))?Number(item.total):totalFromData(item.data));meta.appendChild(date);meta.appendChild(total);main.appendChild(name);main.appendChild(meta);var actions=document.createElement('div');actions.className='history-actions';actions.appendChild(historyButton('Charger','',function(){loadBilling(item.id)}));actions.appendChild(historyButton('Renommer','',function(){renameBilling(item.id)}));actions.appendChild(historyButton('Supprimer','danger',function(){deleteBilling(item.id)}));row.appendChild(main);row.appendChild(actions);list.appendChild(row)})}
