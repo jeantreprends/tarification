@@ -240,9 +240,10 @@ async function createQuotePdf(fields, data, iban, logoBytes, regularFontBytes, b
 
   const bannerHeight = 178;
   box(0, 0, width, bannerHeight, blue);
-  const logoWidth = 157;
+  const logoWidth = 148;
+  const logoTop = 17;
   const logoHeight = logo.height * logoWidth / logo.width;
-  page.drawImage(logo, {x: 37, y: height - (bannerHeight + logoHeight) / 2, width: logoWidth, height: logoHeight});
+  page.drawImage(logo, {x: margin, y: height - logoTop - logoHeight, width: logoWidth, height: logoHeight});
   const referenceLines = wrap(reference, 305, 8.5, bold);
   referenceLines.forEach((line, index) => label(right, 43 + index * 12, line, accent, 'right'));
   text(title, right, 102, {font: bold, size: title === 'Projet de facture' ? 33 : 53, align: 'right'});
