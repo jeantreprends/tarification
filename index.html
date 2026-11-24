@@ -96,7 +96,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49
 <script defer crossorigin="anonymous" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
 <script defer src="account-config.js"></script>
 <script defer src="billing-sync.js"></script>
-<script defer src="account.js?v=independant"></script>
+<script defer src="account.js?v=lien-email"></script>
 </head>
 <body>
 <div class="wrap">
@@ -117,13 +117,13 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49
       <form id="accountEmailStep">
         <label for="accountEmail">Adresse e-mail</label>
         <input id="accountEmail" type="email" autocomplete="email" maxlength="254" required>
-        <button id="accountSend" class="save-btn" type="submit" disabled>Recevoir un code</button>
+        <button id="accountSend" class="save-btn" type="submit" disabled>Recevoir un e-mail</button>
       </form>
       <form id="accountCodeStep" hidden>
         <label for="accountCode">Code reçu par e-mail</label>
         <input id="accountCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" required>
         <button id="accountVerify" class="save-btn" type="submit" disabled>Se connecter</button>
-        <button id="accountRetry" class="account-link" type="button">Demander un nouveau code</button>
+        <button id="accountRetry" class="account-link" type="button">Demander un nouvel e-mail</button>
       </form>
     </div>
     <div id="accountLoggedIn" hidden>

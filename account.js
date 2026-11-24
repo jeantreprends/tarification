@@ -76,7 +76,7 @@ async function sendAccountCode(event) {
   if (!email) return;
   accountRequestPending = true;
   updateAccountActions();
-  accountStatus('Envoi du code…');
+  accountStatus('Envoi de l’e-mail…');
   try {
     const {error} = await accountClient.auth.signInWithOtp({
       email, options: {emailRedirectTo: location.origin + location.pathname}
@@ -87,7 +87,7 @@ async function sendAccountCode(event) {
     byId('accountEmailStep').hidden = true;
     byId('accountCodeStep').hidden = false;
     byId('accountCode').focus();
-    accountStatus('Code envoyé à ' + email + '.');
+    accountStatus('E-mail envoyé à ' + email + '. Recopie le code ou ouvre le lien dans ce même navigateur.');
   } catch (error) {
     accountStatus('Envoi impossible. ' + (error.message || 'Réessaie dans un instant.'), true);
   } finally {
@@ -147,6 +147,38 @@ function importGuestCalculations() {
   accountStatus(incoming.length + (incoming.length === 1 ? ' calcul importé.' : ' calculs importés.'));
 }
 
+async function completeAccountLink() {
+  const url = new URL(window.location.href);
+  const hash = new URLSearchParams(url.hash.slice(1));
+  const code = url.searchParams.get('code');
+  const failed = url.searchParams.has('error') || hash.has('error');
+  const legacyLink = hash.has('access_token');
+  if (!code && !failed && !legacyLink) return;
+
+  for (const parameter of ['code', 'error', 'error_code', 'error_description']) url.searchParams.delete(parameter);
+  if (hash.has('error') || legacyLink) url.hash = '';
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  openAccountDialog();
+  if (!code || failed || legacyLink) {
+    accountStatus('Ce lien ne peut plus être utilisé. Demande un nouvel e-mail depuis ce navigateur.', true);
+    return;
+  }
+  accountRequestPending = true;
+  updateAccountActions();
+  accountStatus('Vérification du lien…');
+  try {
+    const {data, error} = await accountClient.auth.exchangeCodeForSession(code);
+    if (error || !data?.session) throw error || new Error();
+    updateAccountSession(data.session);
+    accountStatus('Connexion confirmée.');
+  } catch {
+    accountStatus('Lien expiré ou ouvert dans un autre navigateur. Demande un nouvel e-mail ici.', true);
+  } finally {
+    accountRequestPending = false;
+    updateAccountActions();
+  }
+}
+
 function initializeAccount() {
   const button = byId('accountBtn');
   if (!button) return;
@@ -172,12 +204,13 @@ function initializeAccount() {
   }
   try {
     accountClient = window.supabase.createClient(config.url, config.publishableKey, {
-      auth: {storageKey: 'tarification-otp-v2', detectSessionInUrl: false}
+      auth: {storageKey: 'tarification-otp-v2', flowType: 'pkce', detectSessionInUrl: false}
     });
     accountClient.auth.onAuthStateChange((_event, session) => updateAccountSession(session));
     window.addEventListener('online', () => scheduleBillingSync());
     window.addEventListener('focus', () => scheduleBillingSync());
     updateAccountActions();
+    completeAccountLink();
   } catch {
     accountStatus('Le service de connexion est indisponible. Recharge la page pour réessayer.', true);
   }
