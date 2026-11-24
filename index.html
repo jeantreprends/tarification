@@ -64,6 +64,12 @@ body.dark .save-btn{color:#10202a}
 .summary-table th:last-child,.summary-table td:last-child{border-right:0}
 .summary-table th{color:var(--muted);background:var(--accent-soft);font-size:10px;font-weight:750;border-bottom:1px solid var(--line)}
 .summary-table td{font-weight:800;font-variant-numeric:tabular-nums}
+.quote-card{grid-column:1/-1}
+.quote-card summary{font-size:14px;font-weight:800;color:var(--accent);cursor:pointer}
+.quote-card form{margin-top:14px}
+.quote-card textarea{width:100%;min-height:70px;resize:vertical;padding:9px 11px;font:inherit;border:1px solid var(--input-border);border-radius:9px;background:var(--input-bg);color:var(--text)}
+.quote-card textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.quote-card button:disabled{opacity:.65;cursor:wait}
 .history-card{padding:0;overflow:hidden}.history-toggle{width:100%;border:0;background:transparent;color:var(--text);padding:13px 16px;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;cursor:pointer}.history-toggle span:last-child{font-size:11px;color:var(--muted);font-weight:650}.history-body{display:none;border-top:1px solid var(--line);padding:0 16px 12px}.history-card.open .history-body{display:block}.history-empty{padding:14px 0 2px;color:var(--muted);font-size:12px}.history-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.history-item:last-child{border-bottom:0}.history-name{display:block;font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-meta{font-size:10px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 9px;margin-top:3px}.history-total{color:var(--text);font-weight:750}.history-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.history-btn{height:32px;border:1px solid var(--button-border);border-radius:8px;background:var(--accent-soft);color:var(--accent);padding:0 8px;font-size:10px;font-weight:750;cursor:pointer}.history-btn.danger{background:transparent;color:var(--bad);border-color:var(--line)}
 @media(max-width:760px){
   .wrap{padding:12px 10px 24px}.topbar{margin-bottom:9px;align-items:flex-start}h1{font-size:22px}.top-actions{gap:5px}.top-btn{height:36px;padding:0 10px;font-size:11px}
@@ -77,6 +83,8 @@ body.dark .save-btn{color:#10202a}
 @media(max-width:500px){.topbar{display:block}.top-actions{margin-top:9px;justify-content:flex-start}}
 @media(max-width:390px){.real-grid{grid-template-columns:1fr 1fr}.real-input{grid-column:1/-1}.result-grid{column-gap:10px}.result-item strong{font-size:15px}}
 </style>
+<script defer src="vendor/pdf-lib.min.js"></script>
+<script defer src="devis.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -106,14 +114,17 @@ body.dark .save-btn{color:#10202a}
           </div>
         </div>
 
-        <div class="field full">
+        <div class="field">
           <label for="musicians">Nombre de musiciens</label>
           <div class="musician-control">
             <button class="step-btn" type="button" aria-label="Retirer un musicien" onclick="changeMusicians(-1)">−</button>
             <input id="musicians" type="number" min="0" step="1" value="4" inputmode="numeric" oninput="calculate()" onchange="calculate()">
             <button class="step-btn" type="button" aria-label="Ajouter un musicien" onclick="changeMusicians(1)">+</button>
           </div>
-          <div class="help">150 € par musicien</div>
+        </div>
+        <div class="field">
+          <label for="feePerMusician">Cachet par musicien</label>
+          <div class="currency-input"><input id="feePerMusician" type="number" min="0" step="0.01" value="150" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
         </div>
 
         <div class="field">
@@ -173,6 +184,7 @@ body.dark .save-btn{color:#10202a}
           <thead><tr>
             <th>Formule choisie</th>
             <th>Nombre de musiciens</th>
+            <th>Cachet par musicien</th>
             <th>Essence + péages</th>
             <th>Location van</th>
             <th>Trains</th>
@@ -185,6 +197,7 @@ body.dark .save-btn{color:#10202a}
           <tbody><tr>
             <td id="tableFormula">—</td>
             <td id="tableMusicians">—</td>
+            <td id="tableFeePerMusician">—</td>
             <td id="tableCost4">—</td>
             <td id="tableCost5">—</td>
             <td id="tableCost6">—</td>
@@ -197,6 +210,32 @@ body.dark .save-btn{color:#10202a}
         </table>
       </div>
     </section>
+
+    <details class="card quote-card">
+      <summary>Devis PDF</summary>
+      <form id="quoteForm">
+        <div class="form-grid">
+          <div class="field"><label for="quoteClient">Nom du client</label><input id="quoteClient" maxlength="80" required></div>
+          <div class="field"><label for="quoteEmail">E-mail du client</label><input id="quoteEmail" type="email" maxlength="100"></div>
+          <div class="field full"><label for="quoteAddress">Adresse du client</label><textarea id="quoteAddress" rows="2" maxlength="200"></textarea></div>
+          <div class="field"><label for="quoteEvent">Événement</label><input id="quoteEvent" maxlength="100" required></div>
+          <div class="field"><label for="quoteEventDate">Date de l’événement</label><input id="quoteEventDate" type="date" required></div>
+          <div class="field"><label for="quoteLocation">Lieu de l’événement</label><input id="quoteLocation" maxlength="120"></div>
+          <div class="field"><label for="quoteDate">Date du devis</label><input id="quoteDate" type="date" required></div>
+          <div class="field full"><label for="quoteDescription">Détails de la prestation (durée, format…)</label><textarea id="quoteDescription" rows="2" maxlength="350"></textarea></div>
+          <div id="quoteOtherField" class="field full" hidden><label for="quoteOther">Libellé des autres coûts</label><input id="quoteOther" maxlength="100" placeholder="Autres coûts"></div>
+          <div class="field full">
+            <label for="quoteIban">IBAN de l’association</label>
+            <input id="quoteIban" maxlength="45" spellcheck="false" autocomplete="off" aria-describedby="quoteIbanHelp">
+            <div id="quoteIbanHelp" class="help">Mémorisé dans ce navigateur après le téléchargement.</div>
+          </div>
+        </div>
+        <div class="action-row">
+          <div id="quoteStatus" class="billing-status" role="status"></div>
+          <button id="quoteDownload" class="save-btn" type="submit">Télécharger le devis PDF</button>
+        </div>
+      </form>
+    </details>
 
     <section id="historyCard" class="card history-card" style="grid-column:1/-1">
       <button class="history-toggle" type="button" onclick="toggleHistory()"><span>Historique</span><span id="historyCount"></span></button>
@@ -211,17 +250,22 @@ body.dark .save-btn{color:#10202a}
 <script>
 var rates={"La courte Swing":1200,"La Swing tout-terrain":1500,"La complète du Swing":1800};
 var HISTORY_KEY='tarification-history-v1';
+var DEFAULT_FEE_PER_MUSICIAN=150;
 var activeBillingId=null;
 function byId(id){return document.getElementById(id)}
 function numberValue(id){var n=byId(id);if(!n)return 0;var v=parseFloat(String(n.value).replace(',','.'));return isNaN(v)?0:v}
 function euro(value){var n=isFinite(value)?value:0;try{return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n)}catch(e){return n.toFixed(2).replace('.',',')+' €'}}
 function percent(value){var n=isFinite(value)?value:0;try{return new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n)+' %'}catch(e){return n.toFixed(2).replace('.',',')+' %'}}
+function currentFeePerMusician(){
+  return byId('feePerMusician').value === '' ? DEFAULT_FEE_PER_MUSICIAN : Math.max(0,numberValue('feePerMusician'));
+}
 function setSignedClass(id,value){var n=byId(id);if(!n)return;n.classList.toggle('good',value>=0);n.classList.toggle('bad',value<0)}
 function formulaChanged(){var f=byId('formula'),c=byId('customFormulaField'),isCustom=f&&f.value==='Autre';if(c)c.classList.toggle('visible',isCustom);calculate()}
 function tableFormulaLabel(formula,net){return formula==='Autre'?'Autre — '+euro(net):formula}
 function updateSummaryTable(data){
   byId('tableFormula').textContent=tableFormulaLabel(data.formula,data.net);
   byId('tableMusicians').textContent=String(data.musicians);
+  byId('tableFeePerMusician').textContent=euro(data.feePerMusician);
   byId('tableCost4').textContent=euro(data.cost4);
   byId('tableCost5').textContent=euro(data.cost5);
   byId('tableCost6').textContent=euro(data.cost6);
@@ -231,10 +275,10 @@ function updateSummaryTable(data){
   byId('tableRealMargin').textContent=euro(data.realMargin);
   byId('tableRealMarginPct').textContent=percent(data.realMarginPct);
 }
-function calculate(){var f=byId('formula'),formula=f?f.value:'',net=formula==='Autre'?numberValue('customRate'):(rates[formula]||0),cost4=numberValue('cost4'),cost5=numberValue('cost5'),cost6=numberValue('cost6'),cost7=numberValue('cost7'),costs=cost4+cost5+cost6+cost7,musicians=numberValue('musicians'),fees=musicians*150,invoice=net+costs,margin=invoice-costs-fees,marginPct=invoice?margin/invoice*100:0,actual=numberValue('actual'),realMargin=actual-costs-fees,realMarginPct=actual?realMargin/actual*100:0;byId('net').textContent=euro(net);byId('costs').textContent=euro(costs);byId('fees').textContent=euro(fees);byId('invoice').textContent=euro(invoice);byId('margin').textContent=euro(margin);byId('marginPct').textContent=percent(marginPct);byId('realMargin').textContent=euro(realMargin);byId('realMarginPct').textContent=percent(realMarginPct);setSignedClass('margin',margin);setSignedClass('marginPct',marginPct);setSignedClass('realMargin',realMargin);setSignedClass('realMarginPct',realMarginPct);updateSummaryTable({formula:formula,musicians:musicians,cost4:cost4,cost5:cost5,cost6:cost6,cost7:cost7,net:net,actual:actual,realMargin:realMargin,realMarginPct:realMarginPct})}
+function calculate(){var f=byId('formula'),formula=f?f.value:'',net=formula==='Autre'?numberValue('customRate'):(rates[formula]||0),cost4=numberValue('cost4'),cost5=numberValue('cost5'),cost6=numberValue('cost6'),cost7=numberValue('cost7'),costs=cost4+cost5+cost6+cost7,musicians=numberValue('musicians'),feePerMusician=currentFeePerMusician(),fees=musicians*feePerMusician,invoice=net+costs,margin=invoice-costs-fees,marginPct=invoice?margin/invoice*100:0,actual=numberValue('actual'),realMargin=actual-costs-fees,realMarginPct=actual?realMargin/actual*100:0;byId('net').textContent=euro(net);byId('costs').textContent=euro(costs);byId('fees').textContent=euro(fees);byId('invoice').textContent=euro(invoice);byId('margin').textContent=euro(margin);byId('marginPct').textContent=percent(marginPct);byId('realMargin').textContent=euro(realMargin);byId('realMarginPct').textContent=percent(realMarginPct);setSignedClass('margin',margin);setSignedClass('marginPct',marginPct);setSignedClass('realMargin',realMargin);setSignedClass('realMarginPct',realMarginPct);updateSummaryTable({formula:formula,musicians:musicians,feePerMusician:feePerMusician,cost4:cost4,cost5:cost5,cost6:cost6,cost7:cost7,net:net,actual:actual,realMargin:realMargin,realMarginPct:realMarginPct})}
 function changeMusicians(delta){var i=byId('musicians');if(!i)return;var c=Math.round(numberValue('musicians'));if(c<0)c=0;i.value=Math.max(0,c+delta);calculate()}
 function toggleTable(){var card=byId('tableCard'),button=byId('tableToggle'),open=!card.classList.contains('open');card.classList.toggle('open',open);button.classList.toggle('active',open);button.setAttribute('aria-pressed',open?'true':'false');button.textContent=open?'Masquer le tableau':'Voir en tableau';if(open)calculate()}
-function currentBillingData(){return{formula:byId('formula')?byId('formula').value:'La courte Swing',customRate:numberValue('customRate'),musicians:numberValue('musicians'),cost4:numberValue('cost4'),cost5:numberValue('cost5'),cost6:numberValue('cost6'),cost7:numberValue('cost7'),actual:numberValue('actual')}}
+function currentBillingData(){return{formula:byId('formula')?byId('formula').value:'La courte Swing',customRate:numberValue('customRate'),musicians:numberValue('musicians'),feePerMusician:currentFeePerMusician(),cost4:numberValue('cost4'),cost5:numberValue('cost5'),cost6:numberValue('cost6'),cost7:numberValue('cost7'),actual:numberValue('actual')}}
 function totalFromData(d){if(!d)return 0;var net=d.formula==='Autre'?Number(d.customRate||0):(rates[d.formula]||0),costs=Number(d.cost4||0)+Number(d.cost5||0)+Number(d.cost6||0)+Number(d.cost7||0);return net+costs}
 function readHistory(){try{var p=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(p)?p:[]}catch(e){return[]}}
 function writeHistory(h){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(h));return true}catch(e){alert("Impossible d'enregistrer l'historique dans ce navigateur.");return false}}
@@ -251,7 +295,7 @@ function saveBilling(){
   name=name.trim();
   if(!name){alert('Le nom ne peut pas être vide.');return}
   var data=currentBillingData(),history=readHistory();
-  var item={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:name,savedAt:new Date().toISOString(),total:totalFromData(data),data:data};
+  var item={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:name,savedAt:new Date().toISOString(),total:totalFromData(data),data:data,quote:readQuoteFields()};
   history.unshift(item);
   if(writeHistory(history)){
     setActiveBilling(item,'Calcul enregistré · '+item.name);
@@ -269,6 +313,7 @@ function updateBilling(){
     return;
   }
   item.data=currentBillingData();
+  item.quote=readQuoteFields();
   item.total=totalFromData(item.data);
   item.savedAt=new Date().toISOString();
   if(writeHistory(history)){
@@ -276,7 +321,7 @@ function updateBilling(){
     renderHistory();
   }
 }
-function loadBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item||!item.data)return;var d=item.data,f=d.formula||'La courte Swing',node=byId('formula');if(node){var exists=Array.prototype.some.call(node.options,function(o){return o.value===f});node.value=exists?f:'Autre'}byId('customRate').value=Number(d.customRate||0);byId('musicians').value=Number(d.musicians||0);byId('cost4').value=Number(d.cost4||0);byId('cost5').value=Number(d.cost5||0);byId('cost6').value=Number(d.cost6||0);byId('cost7').value=Number(d.cost7||0);byId('actual').value=Number(d.actual||0);formulaChanged();setActiveBilling(item);window.scrollTo(0,0)}
+function loadBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item||!item.data)return;var d=item.data,f=d.formula||'La courte Swing',node=byId('formula');if(node){var exists=Array.prototype.some.call(node.options,function(o){return o.value===f});node.value=exists?f:'Autre'}byId('customRate').value=Number(d.customRate||0);byId('musicians').value=Number(d.musicians||0);byId('feePerMusician').value=d.feePerMusician??DEFAULT_FEE_PER_MUSICIAN;byId('cost4').value=Number(d.cost4||0);byId('cost5').value=Number(d.cost5||0);byId('cost6').value=Number(d.cost6||0);byId('cost7').value=Number(d.cost7||0);byId('actual').value=Number(d.actual||0);formulaChanged();loadQuoteFields(item.quote);setActiveBilling(item);window.scrollTo(0,0)}
 function renameBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item)return;var name=prompt('Nouveau nom :',item.name||'Facturation');if(name===null)return;name=name.trim();if(!name){alert('Le nom ne peut pas être vide.');return}item.name=name;if(writeHistory(h)){
   if(item.id===activeBillingId)setActiveBilling(item);
   renderHistory();
@@ -292,7 +337,7 @@ function toggleHistory(){byId('historyCard').classList.toggle('open')}
 function applyTheme(theme){var dark=theme==='dark';document.body.classList.toggle('dark',dark);byId('themeToggle').setAttribute('aria-pressed',dark?'true':'false');byId('themeIcon').textContent=dark?'☀':'☾';byId('themeLabel').textContent=dark?'Jour':'Nuit';try{localStorage.setItem('tarification-theme',theme)}catch(e){}}
 function toggleTheme(){applyTheme(document.body.classList.contains('dark')?'light':'dark')}
 function initializeTheme(){var saved=null;try{saved=localStorage.getItem('tarification-theme')}catch(e){}applyTheme(saved==='dark'?'dark':'light')}
-function initialize(){initializeTheme();formulaChanged();renderHistory()}
+function initialize(){initializeTheme();formulaChanged();renderHistory();initializeQuote()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize);else initialize();
 </script>
 </body>
