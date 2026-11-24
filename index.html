@@ -69,6 +69,9 @@ body.dark .save-btn{color:#10202a}
 .quote-card form{margin-top:14px}
 .quote-card textarea{width:100%;min-height:70px;resize:vertical;padding:9px 11px;font:inherit;border:1px solid var(--input-border);border-radius:9px;background:var(--input-bg);color:var(--text)}
 .quote-card textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.quote-siret{display:flex;gap:8px;align-items:center}
+.quote-siret input{min-width:0}
+.quote-siret button{flex-shrink:0}
 .quote-card button:disabled{opacity:.65;cursor:wait}
 .history-card{padding:0;overflow:hidden}.history-toggle{width:100%;border:0;background:transparent;color:var(--text);padding:13px 16px;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;cursor:pointer}.history-toggle span:last-child{font-size:11px;color:var(--muted);font-weight:650}.history-body{display:none;border-top:1px solid var(--line);padding:0 16px 12px}.history-card.open .history-body{display:block}.history-empty{padding:14px 0 2px;color:var(--muted);font-size:12px}.history-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.history-item:last-child{border-bottom:0}.history-name{display:block;font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-meta{font-size:10px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 9px;margin-top:3px}.history-total{color:var(--text);font-weight:750}.history-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.history-btn{height:32px;border:1px solid var(--button-border);border-radius:8px;background:var(--accent-soft);color:var(--accent);padding:0 8px;font-size:10px;font-weight:750;cursor:pointer}.history-btn.danger{background:transparent;color:var(--bad);border-color:var(--line)}
 @media(max-width:760px){
@@ -84,7 +87,7 @@ body.dark .save-btn{color:#10202a}
 @media(max-width:390px){.real-grid{grid-template-columns:1fr 1fr}.real-input{grid-column:1/-1}.result-grid{column-gap:10px}.result-item strong{font-size:15px}}
 </style>
 <script defer src="vendor/pdf-lib.min.js"></script>
-<script defer src="devis.js"></script>
+<script defer src="devis.js?v=siret"></script>
 </head>
 <body>
 <div class="wrap">
@@ -215,6 +218,14 @@ body.dark .save-btn{color:#10202a}
       <summary>Devis PDF</summary>
       <form id="quoteForm">
         <div class="form-grid">
+          <div class="field full">
+            <label for="quoteSiret">SIRET du client (facultatif)</label>
+            <div class="quote-siret">
+              <input id="quoteSiret" inputmode="numeric" maxlength="24" autocomplete="off" aria-describedby="quoteSiretStatus">
+              <button id="quoteSiretLookup" class="history-btn" type="button">Rechercher</button>
+            </div>
+            <div id="quoteSiretStatus" class="help" role="status"></div>
+          </div>
           <div class="field"><label for="quoteClient">Nom du client</label><input id="quoteClient" maxlength="80" required></div>
           <div class="field"><label for="quoteEmail">E-mail du client</label><input id="quoteEmail" type="email" maxlength="100"></div>
           <div class="field full"><label for="quoteAddress">Adresse du client</label><textarea id="quoteAddress" rows="2" maxlength="200"></textarea></div>

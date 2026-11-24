@@ -1,17 +1,22 @@
 'use strict';
 
 const quoteFieldIds = [
-  'quoteClient', 'quoteEmail', 'quoteAddress', 'quoteEvent', 'quoteEventDate',
+  'quoteSiret', 'quoteClient', 'quoteEmail', 'quoteAddress', 'quoteEvent', 'quoteEventDate',
   'quoteLocation', 'quoteDate', 'quoteDescription', 'quoteOther'
 ];
 const quoteIbanKey = 'tarification-quote-iban-v1';
+let siretLookup = null;
 
 function readQuoteFields() {
-  return Object.fromEntries(quoteFieldIds.map(id => [id, byId(id).value.trim()]));
+  return Object.fromEntries(quoteFieldIds.map(id => [id, byId(id)?.value.trim() ?? '']));
 }
 
 function loadQuoteFields(data) {
-  for (const id of quoteFieldIds) byId(id).value = data?.[id] || '';
+  if (byId('quoteSiret')) clearSiretLookup();
+  for (const id of quoteFieldIds) {
+    const input = byId(id);
+    if (input) input.value = data?.[id] || '';
+  }
   if (!byId('quoteDate').value) {
     const today = new Date();
     today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
@@ -19,6 +24,62 @@ function loadQuoteFields(data) {
   }
   refreshQuoteOtherField();
   byId('quoteStatus').textContent = '';
+}
+
+function clearSiretLookup() {
+  siretLookup?.abort();
+  siretLookup = null;
+  byId('quoteSiretLookup').disabled = false;
+  byId('quoteSiretStatus').textContent = '';
+}
+
+async function lookupQuoteClient() {
+  const siret = byId('quoteSiret').value.replace(/\s/g, '');
+  const status = byId('quoteSiretStatus');
+  const button = byId('quoteSiretLookup');
+  if (button.disabled) return;
+  if (!/^\d{14}$/.test(siret)) {
+    status.textContent = 'Saisis un SIRET à 14 chiffres.';
+    return;
+  }
+
+  const client = byId('quoteClient');
+  const address = byId('quoteAddress');
+  const originalClient = client.value;
+  const originalAddress = address.value;
+  const request = new AbortController();
+  siretLookup = request;
+  button.disabled = true;
+  status.textContent = 'Recherche en cours…';
+  const timeout = setTimeout(() => request.abort(), 8000);
+  const params = new URLSearchParams({q: siret, minimal: 'true', include: 'matching_etablissements,siege'});
+
+  try {
+    const response = await fetch('https://recherche-entreprises.api.gouv.fr/search?' + params, {signal: request.signal});
+    if (!response.ok) throw new Error('Recherche indisponible');
+    const {results} = await response.json();
+    if (siretLookup !== request) return;
+    for (const company of results ?? []) {
+      const establishment = company.matching_etablissements?.find(item => item.siret === siret)
+        ?? (company.siege?.siret === siret ? company.siege : null);
+      if (!establishment) continue;
+      if (client.value === originalClient) client.value = company.nom_complet || company.nom_raison_sociale || originalClient;
+      if (address.value === originalAddress) address.value = establishment.adresse || originalAddress;
+      status.textContent = establishment.adresse
+        ? 'Établissement trouvé. Vérifie les coordonnées de facturation.'
+        : 'Établissement trouvé. L’adresse reste à renseigner.';
+      return;
+    }
+    status.textContent = 'Aucun établissement trouvé. Tu peux saisir les coordonnées à la main.';
+  } catch {
+    if (siretLookup === request) status.textContent = 'Recherche indisponible. Tu peux saisir les coordonnées à la main.';
+  } finally {
+    clearTimeout(timeout);
+    if (siretLookup === request) {
+      siretLookup = null;
+      button.disabled = false;
+    }
+  }
 }
 
 function refreshQuoteOtherField() {
@@ -48,15 +109,16 @@ function quoteAmounts(data) {
   return {service, travel, transport, other, total, deposit: Math.round(total / 3)};
 }
 
-async function createQuotePdf(fields, data, iban, logoBytes) {
+async function createQuotePdf(fields, data, iban, logoBytes, titleFontBytes) {
   const {PDFDocument, StandardFonts, rgb} = PDFLib;
   const pdf = await PDFDocument.create();
   const reference = quoteReference(fields.quoteClient);
   pdf.setTitle('Devis ' + reference);
   pdf.setAuthor('Les Corsaires du Swing');
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const supported = new Set(regular.getCharacterSet());
+  pdf.registerFontkit(window.fontkit);
+  const bold = await pdf.embedFont(titleFontBytes, {subset: true});
+  const supported = new Map([regular, bold].map(font => [font, new Set(font.getCharacterSet())]));
   const logo = await pdf.embedPng(logoBytes);
   const black = rgb(.075, .085, .10);
   const muted = rgb(.22, .27, .34);
@@ -71,16 +133,16 @@ async function createQuotePdf(fields, data, iban, logoBytes) {
   let page = pdf.addPage([width, height]);
   let y = 0;
 
-  function displayText(value) {
+  function displayText(value, font) {
     return Array.from(value.normalize('NFC').replace(/[^\S\n]+/g, ' '), character =>
-      character === '\n' || supported.has(character.codePointAt(0)) ? character : '?'
+      character === '\n' || supported.get(font).has(character.codePointAt(0)) ? character : '?'
     ).join('');
   }
 
   function wrap(value, maxWidth, size = 10, font = regular) {
     const lines = [];
     let line = '';
-    for (const word of displayText(value).trim().split(/\s+/)) {
+    for (const word of displayText(value, font).trim().split(/\s+/)) {
       const combined = line ? line + ' ' + word : word;
       if (font.widthOfTextAtSize(combined, size) <= maxWidth) {
         line = combined;
@@ -100,7 +162,7 @@ async function createQuotePdf(fields, data, iban, logoBytes) {
   }
 
   function text(value, x, top, {font = regular, size = 10, color = black, align = 'left'} = {}) {
-    const line = displayText(value);
+    const line = displayText(value, font);
     const offset = align === 'right' ? font.widthOfTextAtSize(line, size) : 0;
     page.drawText(line, {x: x - offset, y: height - top - size, size, font, color});
   }
@@ -144,8 +206,8 @@ async function createQuotePdf(fields, data, iban, logoBytes) {
   }
 
   page.drawImage(logo, {x: margin, y: height - 109, width: 80, height: 80});
-  wrap('Devis ' + reference, 365, 16).forEach((line, index) =>
-    text(line, right, 35 + index * 19, {size: 16, align: 'right'}));
+  wrap('Devis ' + reference, 365, 16, bold).forEach((line, index) =>
+    text(line, right, 35 + index * 19, {font: bold, size: 16, align: 'right'}));
   text('LES CORSAIRES DU SWING', margin, 121, {font: bold, size: 11});
   ['Contact : Jean Lorilleux', 'Tél : 07 82 65 83 26', '75015 PARIS', 'Siret : 10428638000019']
     .forEach((line, index) => text(line, margin, 139 + index * 14));
@@ -214,6 +276,20 @@ async function createQuotePdf(fields, data, iban, logoBytes) {
   return pdf.save();
 }
 
+function loadQuoteFontkit() {
+  if (window.fontkit) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = new URL('vendor/fontkit.min.js', document.baseURI).href;
+    script.onload = resolve;
+    script.onerror = () => {
+      script.remove();
+      reject(new Error('Moteur de police indisponible'));
+    };
+    document.head.appendChild(script);
+  });
+}
+
 async function downloadQuote(event) {
   event.preventDefault();
   const button = byId('quoteDownload');
@@ -229,9 +305,13 @@ async function downloadQuote(event) {
   button.disabled = true;
   status.textContent = 'Préparation du PDF…';
   try {
-    const logo = await fetch(new URL('logo-devis.png', document.baseURI));
-    if (!logo.ok) throw new Error('Logo indisponible');
-    const bytes = await createQuotePdf(fields, data, iban, await logo.arrayBuffer());
+    const assets = ['logo-devis.png', 'vendor/Nunito-Bold.ttf'].map(async path => {
+      const response = await fetch(new URL(path, document.baseURI));
+      if (!response.ok) throw new Error('Ressource de devis indisponible : ' + path);
+      return response.arrayBuffer();
+    });
+    const [logoBytes, titleFontBytes] = await Promise.all([...assets, loadQuoteFontkit()]);
+    const bytes = await createQuotePdf(fields, data, iban, logoBytes, titleFontBytes);
     const filename = quoteReference(fields.quoteClient).replace(/[<>:"/\\|?*]/g, '-').replace(/[. ]+$/, '');
     const url = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
     const link = document.createElement('a');
@@ -261,4 +341,14 @@ function initializeQuote() {
   cost.addEventListener('input', refreshQuoteOtherField);
   cost.addEventListener('change', refreshQuoteOtherField);
   byId('quoteForm').addEventListener('submit', downloadQuote);
+  const siret = byId('quoteSiret');
+  if (!siret) return;
+  siret.addEventListener('input', clearSiretLookup);
+  siret.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      lookupQuoteClient();
+    }
+  });
+  byId('quoteSiretLookup').addEventListener('click', lookupQuoteClient);
 }
