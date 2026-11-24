@@ -119,15 +119,27 @@ async function createQuotePdf(fields, data, iban, logoBytes) {
 
   function feeRow(label, details, cents) {
     const column = right - 126;
-    const labels = wrap(label, column - margin - 20, 10, bold);
-    const lines = details.flatMap(detail => wrap(detail, column - margin - 20));
-    const rowHeight = 16 + (labels.length + lines.length) * 14;
+    const textWidth = column - margin - 24;
+    const labels = wrap(label, textWidth, 10, bold);
+    const blocks = [labels, ...details.map(detail => wrap(detail, textWidth))];
+    const padding = 12;
+    const lineHeight = 14;
+    const blockGap = 4;
+    const textHeight = blocks.reduce((total, lines) => total + lines.length * lineHeight, 0);
+    const rowHeight = padding * 2 + textHeight + (blocks.length - 1) * blockGap;
     ensureRoom(rowHeight);
     box(margin, y, column - margin, rowHeight);
     box(column, y, right - column, rowHeight);
-    labels.forEach((line, index) => text(line, margin + 10, y + 8 + index * 14, {font: bold}));
-    lines.forEach((line, index) => text(line, margin + 10, y + 8 + (labels.length + index) * 14, {color: muted}));
-    text(currency(cents), right - 12, y + (rowHeight - 10) / 2, {font: bold, align: 'right'});
+    let lineTop = y + padding;
+    blocks.forEach((lines, index) => {
+      const style = index === 0 ? {font: bold} : {color: muted};
+      for (const line of lines) {
+        text(line, margin + padding, lineTop, style);
+        lineTop += lineHeight;
+      }
+      lineTop += blockGap;
+    });
+    text(currency(cents), right - padding, y + (rowHeight - 10) / 2, {font: bold, align: 'right'});
     y += rowHeight;
   }
 
@@ -154,16 +166,17 @@ async function createQuotePdf(fields, data, iban, logoBytes) {
   y += 56;
 
   const column = right - 126;
-  box(margin, y, column - margin, 27, lavender);
-  box(column, y, right - column, 27, lavender);
-  text('Description', margin + 10, y + 8, {font: bold});
-  text('Prix total HT', right - 12, y + 8, {font: bold, align: 'right'});
-  y += 27;
+  const tableHeaderHeight = 32;
+  box(margin, y, column - margin, tableHeaderHeight, lavender);
+  box(column, y, right - column, tableHeaderHeight, lavender);
+  text('Description', margin + 12, y + 11, {font: bold});
+  text('Prix total HT', right - 12, y + 11, {font: bold, align: 'right'});
+  y += tableHeaderHeight;
 
   const event = 'Animation musicale pour ' + fields.quoteEvent + ', le ' + frenchQuoteDate(fields.quoteEventDate);
   const serviceDetails = [
     fields.quoteLocation && ('Lieu : ' + fields.quoteLocation),
-    data.formula !== 'Autre' && data.formula,
+    data.formula !== 'Autre' && ('Formule : ' + data.formula),
     fields.quoteDescription
   ].filter(Boolean);
   feeRow(event, serviceDetails, amounts.service);
