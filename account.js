@@ -1,7 +1,5 @@
 'use strict';
 
-const accountSupabaseUrl = "https://zkbelsyuwvvnzehwtday.supabase.co";
-const accountSupabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprYmVsc3l1d3Z2bnplaHd0ZGF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxNjI0NzUsImV4cCI6MjA5OTczODQ3NX0.8vMN4bI8GfHvQ6toZYKgWnjbP4SQlupWnRYnQFx7sJQ";
 
 let accountClient;
 let accountUser;
@@ -33,7 +31,18 @@ function resetAccountCode() {
 
 function unimportedGuestCalculations() {
   const existingIds = new Set(readHistory().map(item => item.id));
-  return readHistory(HISTORY_KEY).filter(item => item.id && !existingIds.has(item.id));
+  const localItems = readHistory(HISTORY_KEY);
+  try {
+    const previous = JSON.parse(localStorage.getItem('tarification-supabase-auth-v1') || 'null')?.user;
+    if (previous?.id && previous.email?.toLowerCase() === accountUser?.email?.toLowerCase()) {
+      localItems.push(...readHistory(billingAccountHistoryKey(previous.id)));
+    }
+  } catch {}
+  return localItems.filter(item => {
+    if (!item?.id || existingIds.has(item.id)) return false;
+    existingIds.add(item.id);
+    return true;
+  });
 }
 
 function refreshImportAction() {
@@ -54,6 +63,8 @@ function updateAccountSession(session) {
     byId('accountEmail').value = '';
     resetAccountCode();
     activateBillingAccount(user?.id ?? null);
+    setBillingSyncSession(accountClient, user?.id ?? null);
+    byId('accountSyncStatus').textContent = '';
   }
   refreshImportAction();
 }
@@ -150,15 +161,22 @@ function initializeAccount() {
   byId('accountSignOut').addEventListener('click', signOutAccount);
   byId('accountImport').addEventListener('click', importGuestCalculations);
   updateAccountActions();
+  const config = window.TARIFICATION_SUPABASE;
+  if (!config?.url || !config.publishableKey) {
+    accountStatus('La connexion indépendante sera disponible une fois le projet Supabase activé.');
+    return;
+  }
   if (!window.supabase) {
     accountStatus('Le service de connexion est indisponible. Recharge la page pour réessayer.', true);
     return;
   }
   try {
-    accountClient = window.supabase.createClient(accountSupabaseUrl, accountSupabaseKey, {
-      auth: {storageKey: 'tarification-supabase-auth-v1', detectSessionInUrl: false}
+    accountClient = window.supabase.createClient(config.url, config.publishableKey, {
+      auth: {storageKey: 'tarification-otp-v2', detectSessionInUrl: false}
     });
     accountClient.auth.onAuthStateChange((_event, session) => updateAccountSession(session));
+    window.addEventListener('online', () => scheduleBillingSync());
+    window.addEventListener('focus', () => scheduleBillingSync());
     updateAccountActions();
   } catch {
     accountStatus('Le service de connexion est indisponible. Recharge la page pour réessayer.', true);

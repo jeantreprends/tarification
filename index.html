@@ -11,12 +11,6 @@
   --input-bg:#fff;--input-border:#d8d8d4;--hero-bg:#243f4f;--hero-muted:#d6e3e9;
   --button-border:#cedce3;--button-active:#e2edf2;--shadow:0 2px 10px rgba(0,0,0,.025);
 }
-body.dark{
-  --bg:#11181d;--card:#182127;--text:#eef3f5;--muted:#a7b3ba;--line:#2b3941;
-  --accent:#8fc4dd;--accent-soft:#21313a;--good:#72d6a4;--bad:#ff9191;
-  --input-bg:#11191e;--input-border:#34444d;--hero-bg:#294e61;--hero-muted:#c8dce5;
-  --button-border:#3b5360;--button-active:#2a414c;--shadow:0 4px 18px rgba(0,0,0,.18);
-}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;transition:background .2s,color .2s}
 button,input,select{font:inherit}
@@ -56,9 +50,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49
 .billing-status{flex:1 1 100%;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .billing-status:empty{display:none}
 .save-btn.update-btn{background:var(--accent-soft);color:var(--accent);border:1px solid var(--button-border)}
-body.dark .save-btn.update-btn{color:var(--accent)}
 .save-btn{height:40px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;font-weight:800;padding:0 15px;cursor:pointer}
-body.dark .save-btn{color:#10202a}
 .hero{background:var(--hero-bg);color:#fff;border-radius:12px;padding:14px 15px;margin-bottom:10px}.hero span{font-size:11px;color:var(--hero-muted)}.hero strong{display:block;font-size:30px;line-height:1.05;margin-top:3px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .result-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
 .result-item{padding:10px 0;border-bottom:1px solid var(--line);min-width:0}.result-item:nth-last-child(-n+2){border-bottom:0}.result-item span{display:block;font-size:10px;color:var(--muted);margin-bottom:2px}.result-item strong{display:block;font-size:18px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -102,7 +94,9 @@ body.dark .save-btn{color:#10202a}
 <script defer src="vendor/pdf-lib.min.js"></script>
 <script defer src="devis.js?v=comptes"></script>
 <script defer crossorigin="anonymous" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
-<script defer src="account.js"></script>
+<script defer src="account-config.js"></script>
+<script defer src="billing-sync.js"></script>
+<script defer src="account.js?v=independant"></script>
 </head>
 <body>
 <div class="wrap">
@@ -111,7 +105,6 @@ body.dark .save-btn{color:#10202a}
     <div class="top-actions">
       <button id="tableToggle" class="top-btn" type="button" onclick="toggleTable()" aria-pressed="false">Voir en tableau</button>
       <button id="accountBtn" class="top-btn" type="button" aria-haspopup="dialog">Connexion</button>
-      <button id="themeToggle" class="top-btn" type="button" onclick="toggleTheme()" aria-pressed="false"><span id="themeIcon">☾</span><span id="themeLabel">Nuit</span></button>
     </div>
   </div>
 
@@ -135,6 +128,7 @@ body.dark .save-btn{color:#10202a}
     </div>
     <div id="accountLoggedIn" hidden>
       <p id="accountUserEmail"></p>
+      <p id="accountSyncStatus" class="help" role="status"></p>
       <div class="account-actions">
         <button id="accountImport" class="history-btn" type="button" hidden>Importer les calculs de ce navigateur</button>
         <button id="accountSignOut" class="history-btn" type="button">Se déconnecter</button>
@@ -366,8 +360,17 @@ function changeMusicians(delta){var i=byId('musicians');if(!i)return;var c=Math.
 function toggleTable(){var card=byId('tableCard'),button=byId('tableToggle'),open=!card.classList.contains('open');card.classList.toggle('open',open);button.classList.toggle('active',open);button.setAttribute('aria-pressed',open?'true':'false');button.textContent=open?'Masquer le tableau':'Voir en tableau';if(open)calculate()}
 function currentBillingData(){return{formula:byId('formula')?byId('formula').value:'La courte Swing',customRate:numberValue('customRate'),musicians:numberValue('musicians'),feePerMusician:currentFeePerMusician(),cost4:numberValue('cost4'),cost5:numberValue('cost5'),cost6:numberValue('cost6'),cost7:numberValue('cost7'),actual:numberValue('actual')}}
 function totalFromData(d){if(!d)return 0;var net=d.formula==='Autre'?Number(d.customRate||0):(rates[d.formula]||0),costs=Number(d.cost4||0)+Number(d.cost5||0)+Number(d.cost6||0)+Number(d.cost7||0);return net+costs}
-function readHistory(key=billingStorageKey(HISTORY_KEY)){try{var p=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(p)?p:[]}catch(e){return[]}}
-function writeHistory(h){try{localStorage.setItem(billingStorageKey(HISTORY_KEY),JSON.stringify(h));return true}catch(e){alert("Impossible d'enregistrer l'historique dans ce navigateur.");return false}}
+function readHistory(key=billingStorageKey(HISTORY_KEY)){try{var p=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(p)?p:(Array.isArray(p.items)?p.items:[])}catch(e){return[]}}
+function writeHistory(h){
+  try{
+    if(billingAccountId)writeBillingAccountHistory(h);
+    else localStorage.setItem(HISTORY_KEY,JSON.stringify(h));
+    return true;
+  }catch(e){
+    alert("Impossible d'enregistrer l'historique dans ce navigateur.");
+    return false;
+  }
+}
 function defaultBillingName(){var n=new Date();try{return'Facturation '+n.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return'Nouvelle facturation'}}
 function setActiveBilling(item,message){
   activeBillingId=item?item.id:null;
@@ -420,9 +423,6 @@ function formatHistoryDate(v){var d=new Date(v);if(isNaN(d.getTime()))return'';t
 function historyButton(label,className,handler){var b=document.createElement('button');b.type='button';b.className='history-btn'+(className?' '+className:'');b.textContent=label;b.addEventListener('click',handler);return b}
 function renderHistory(){var h=readHistory(),list=byId('historyList'),empty=byId('historyEmpty'),count=byId('historyCount');if(!list||!empty||!count)return;list.textContent='';empty.style.display=h.length?'none':'block';count.textContent=h.length?h.length+(h.length>1?' facturations':' facturation'):'';h.forEach(function(item){var row=document.createElement('div');row.className='history-item';var main=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('div'),date=document.createElement('span'),total=document.createElement('span');name.className='history-name';name.textContent=item.name||'Facturation';meta.className='history-meta';date.textContent=formatHistoryDate(item.savedAt);total.className='history-total';total.textContent='Total : '+euro(Number.isFinite(Number(item.total))?Number(item.total):totalFromData(item.data));meta.appendChild(date);meta.appendChild(total);main.appendChild(name);main.appendChild(meta);var actions=document.createElement('div');actions.className='history-actions';actions.appendChild(historyButton('Charger','',function(){loadBilling(item.id)}));actions.appendChild(historyButton('Renommer','',function(){renameBilling(item.id)}));actions.appendChild(historyButton('Supprimer','danger',function(){deleteBilling(item.id)}));row.appendChild(main);row.appendChild(actions);list.appendChild(row)})}
 function toggleHistory(){byId('historyCard').classList.toggle('open')}
-function applyTheme(theme){var dark=theme==='dark';document.body.classList.toggle('dark',dark);byId('themeToggle').setAttribute('aria-pressed',dark?'true':'false');byId('themeIcon').textContent=dark?'☀':'☾';byId('themeLabel').textContent=dark?'Jour':'Nuit';try{localStorage.setItem('tarification-theme',theme)}catch(e){}}
-function toggleTheme(){applyTheme(document.body.classList.contains('dark')?'light':'dark')}
-function initializeTheme(){var saved=null;try{saved=localStorage.getItem('tarification-theme')}catch(e){}applyTheme(saved==='dark'?'dark':'light')}
 function activateBillingAccount(id){
   billingAccountId=id;
   byId('formula').selectedIndex=0;
@@ -436,7 +436,6 @@ function activateBillingAccount(id){
   renderHistory();
 }
 function initialize(){
-  initializeTheme();
   formulaChanged();
   renderHistory();
   initializeQuote();
