@@ -2,7 +2,9 @@
 
 const quoteFieldIds = [
   'quoteSiret', 'quoteClient', 'quoteEmail', 'quoteAddress', 'quoteEvent', 'quoteEventDate',
-  'quoteLocation', 'quoteDate', 'quoteDescription', 'quoteOther'
+  'quoteLocation', 'quoteDate', 'quoteDescription', 'quoteOther', 'quoteOtherDetails',
+  'quoteTaxNote', 'quoteIban', 'invoiceNumber', 'invoiceClientType', 'invoiceDate',
+  'invoiceDue', 'invoicePaid', 'invoiceOrder', 'invoiceIssuerAddress'
 ];
 const quoteIbanKey = 'tarification-quote-iban-v1';
 let siretLookup = null;
@@ -17,10 +19,14 @@ function loadQuoteFields(data) {
     const input = byId(id);
     if (input) input.value = data?.[id] || '';
   }
-  if (!byId('quoteDate').value) {
-    const today = new Date();
-    today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
-    byId('quoteDate').value = today.toISOString().slice(0, 10);
+  if (!byId('quoteDate').value) byId('quoteDate').value = localDate();
+  if (data?.quoteIban == null) {
+    try { byId('quoteIban').value = localStorage.getItem(quoteIbanKey) || ''; } catch {}
+  }
+  if (byId('invoicePanel')) {
+    byId('invoiceClientType').value = data?.invoiceClientType || 'individual';
+    byId('invoiceStatus').textContent = '';
+    showInvoicePanel(Boolean(data?.invoiceNumber));
   }
   refreshQuoteOtherField();
   byId('quoteStatus').textContent = '';
@@ -91,6 +97,11 @@ function quoteReference(client) {
   return 'CDSx' + name;
 }
 
+function localDate(date = new Date()) {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
 function frenchQuoteDate(value) {
   return value.split('-').reverse().join('/');
 }
@@ -106,27 +117,32 @@ function quoteAmounts(data) {
   const transport = travel.reduce((total, line) => total + line.cents, 0);
   const other = cents(data.cost7);
   const total = service + transport + other;
-  return {service, travel, transport, other, total, deposit: Math.round(total / 3)};
+  return {service, travel, transport, other, total, deposit: Math.round(total * 3 / 10000) * 1000};
 }
 
-async function createQuotePdf(fields, data, iban, logoBytes, titleFontBytes) {
+async function createQuotePdf(fields, data, iban, logoBytes, titleFontBytes, invoice = null) {
   const {PDFDocument, StandardFonts, rgb} = PDFLib;
   const pdf = await PDFDocument.create();
-  const reference = quoteReference(fields.quoteClient);
-  pdf.setTitle('Devis ' + reference);
+  const quoteId = quoteReference(fields.quoteClient);
+  const reference = invoice ? invoice.number : quoteId;
+  const title = invoice ? (fields.quoteTaxNote ? 'Facture' : 'Projet de facture') : 'Devis';
+  pdf.setTitle(title + ' ' + reference);
   pdf.setAuthor('Les Corsaires du Swing');
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   pdf.registerFontkit(window.fontkit);
   const bold = await pdf.embedFont(titleFontBytes, {subset: true});
   const supported = new Map([regular, bold].map(font => [font, new Set(font.getCharacterSet())]));
   const logo = await pdf.embedPng(logoBytes);
-  const black = rgb(.075, .085, .10);
-  const muted = rgb(.22, .27, .34);
-  const lavender = rgb(.73, .78, .93);
-  const border = rgb(.82, .83, .86);
+  const black = rgb(.07, .19, .25);
+  const muted = rgb(.25, .36, .41);
+  const blue = rgb(.88, .95, .98);
+  const accent = rgb(0, .35, .47);
+  const gold = rgb(.96, .74, .24);
+  const border = rgb(.78, .85, .88);
+  const white = rgb(1, 1, 1);
   const width = 595.28;
   const height = 841.89;
-  const margin = 30;
+  const margin = 42;
   const right = width - margin;
   const currency = cents => euro(cents / 100);
   const amounts = quoteAmounts(data);
@@ -169,13 +185,17 @@ async function createQuotePdf(fields, data, iban, logoBytes, titleFontBytes) {
 
   function box(x, top, boxWidth, boxHeight, color) {
     page.drawRectangle({x, y: height - top - boxHeight, width: boxWidth, height: boxHeight,
-      color, borderColor: border, borderWidth: .7});
+      color});
+  }
+
+  function rule(x, top, end, color = border, thickness = .7) {
+    page.drawLine({start: {x, y: height - top}, end: {x: end, y: height - top}, thickness, color});
   }
 
   function ensureRoom(space) {
     if (y + space <= height - 45) return;
     page = pdf.addPage([width, height]);
-    text('Devis ' + reference, margin, 25, {font: bold});
+    text(title + ' ' + reference, margin, 25, {font: bold});
     y = 51;
   }
 
@@ -190,51 +210,63 @@ async function createQuotePdf(fields, data, iban, logoBytes, titleFontBytes) {
     const textHeight = blocks.reduce((total, lines) => total + lines.length * lineHeight, 0);
     const rowHeight = padding * 2 + textHeight + (blocks.length - 1) * blockGap;
     ensureRoom(rowHeight);
-    box(margin, y, column - margin, rowHeight);
-    box(column, y, right - column, rowHeight);
+
     let lineTop = y + padding;
     blocks.forEach((lines, index) => {
-      const style = index === 0 ? {font: bold} : {color: muted};
+      const style = index === 0 ? {font: bold, size: 11} : {color: muted};
       for (const line of lines) {
         text(line, margin + padding, lineTop, style);
         lineTop += lineHeight;
       }
       lineTop += blockGap;
     });
-    text(currency(cents), right - padding, y + (rowHeight - 10) / 2, {font: bold, align: 'right'});
+    text(currency(cents), right, y + padding, {font: bold, size: 12, align: 'right'});
     y += rowHeight;
+    rule(margin, y, right);
   }
 
-  page.drawImage(logo, {x: margin, y: height - 109, width: 80, height: 80});
-  wrap('Devis ' + reference, 365, 16, bold).forEach((line, index) =>
-    text(line, right, 35 + index * 19, {font: bold, size: 16, align: 'right'}));
-  text('LES CORSAIRES DU SWING', margin, 121, {font: bold, size: 11});
-  ['Contact : Jean Lorilleux', 'Tél : 07 82 65 83 26', '75015 PARIS', 'Siret : 10428638000019']
-    .forEach((line, index) => text(line, margin, 139 + index * 14));
+  const bannerHeight = 178;
+  box(0, 0, width, bannerHeight, blue);
+  const logoWidth = 157;
+  const logoHeight = logo.height * logoWidth / logo.width;
+  page.drawImage(logo, {x: margin, y: height - (bannerHeight + logoHeight) / 2, width: logoWidth, height: logoHeight});
+  const referenceLines = wrap(reference, 305, 10, bold);
+  referenceLines.forEach((line, index) =>
+    text(line, right, 32 + index * 13, {font: bold, size: 10, color: accent, align: 'right'}));
+  const titleY = Math.max(54, 38 + referenceLines.length * 13);
+  text(title, right, titleY, {font: bold, size: title === 'Projet de facture' ? 31 : 45, align: 'right'});
+  rule(right - 135, 117, right, gold, 3);
+  const issueDate = frenchQuoteDate(invoice ? invoice.date : fields.quoteDate);
+  text(issueDate, right, 133, {size: 12, align: 'right'});
 
-  let clientY = 139;
-  for (const [value, font] of [[fields.quoteClient, bold], [fields.quoteAddress.replace(/\s*\n\s*/g, ', '), regular], [fields.quoteEmail, regular]]) {
+  text('LES CORSAIRES DU SWING', margin, 202, {font: bold, size: 10, color: accent});
+  text('CLIENT', right, 202, {font: bold, size: 10, color: accent, align: 'right'});
+  let senderY = 219;
+  const sender = ['Contact : Jean Lorilleux', 'Tél : 07 82 65 83 26',
+    fields.invoiceIssuerAddress || '75015 PARIS', 'SIRET : 10428638000019'];
+  for (const value of sender) {
+    for (const line of wrap(value, 220)) {
+      text(line, margin, senderY);
+      senderY += 14;
+    }
+  }
+
+  let clientY = 219;
+  const client = [fields.quoteClient, fields.quoteAddress, fields.quoteEmail];
+  if (invoice && fields.quoteSiret) client.push('SIRET : ' + fields.quoteSiret);
+  for (const [index, value] of client.entries()) {
     if (!value) continue;
-    for (const line of wrap(value, 270, 10, font)) {
+    const font = index === 0 ? bold : regular;
+    for (const line of wrap(value.replace(/\s*\n\s*/g, ', '), 245, 10, font)) {
       text(line, right, clientY, {font, align: 'right'});
       clientY += 14;
     }
   }
-  y = Math.max(213, clientY + 13);
-  box(margin, y, 120, 25, lavender);
-  box(margin + 120, y, 110, 25);
-  text('Date du devis', margin + 12, y + 7, {font: bold});
-  text(frenchQuoteDate(fields.quoteDate), margin + 132, y + 7);
-  y += 56;
-
-  const column = right - 126;
-  const tableHeaderHeight = 32;
-  box(margin, y, column - margin, tableHeaderHeight, lavender);
-  box(column, y, right - column, tableHeaderHeight, lavender);
-  text('Description', margin + 12, y + 11, {font: bold});
-  text('Prix total HT', right - 12, y + 11, {font: bold, align: 'right'});
-  y += tableHeaderHeight;
-
+  y = Math.max(senderY, clientY) + 14;
+  text('DESCRIPTION', margin, y, {font: bold, color: accent});
+  text('PRIX HT', right, y, {font: bold, color: accent, align: 'right'});
+  y += 18;
+  rule(margin, y, right);
   const event = 'Animation musicale pour ' + fields.quoteEvent + ', le ' + frenchQuoteDate(fields.quoteEventDate);
   const serviceDetails = [
     fields.quoteLocation && ('Lieu : ' + fields.quoteLocation),
@@ -245,33 +277,62 @@ async function createQuotePdf(fields, data, iban, logoBytes, titleFontBytes) {
   if (amounts.travel.length) {
     feeRow('Transport', amounts.travel.map(line => '- ' + line.label + ' : ' + currency(line.cents)), amounts.transport);
   }
-  if (amounts.other) feeRow(fields.quoteOther || 'Autres coûts', [], amounts.other);
+  if (amounts.other) feeRow(fields.quoteOther || 'Autres frais', [fields.quoteOtherDetails].filter(Boolean), amounts.other);
 
-  y += 16;
-  ensureRoom(66);
-  box(right - 225, y, 106, 26, lavender);
-  box(right - 119, y, 119, 26);
-  text('Total HT', right - 214, y + 8, {font: bold});
-  text(currency(amounts.total), right - 12, y + 8, {font: bold, align: 'right'});
-  y += 35;
-  text('TVA non applicable, art. 293B du CGI', right, y, {align: 'right', color: muted, size: 9});
-  y += 24;
-
-  const conditions = [
-    'L’envoi de ce devis ne vaut pas pour engagement de la part des Corsaires du Swing : seule la validation écrite de la disponibilité du groupe après l’acceptation du devis vaut pour engagement.',
-    'Le versement d’un acompte d’un tiers du total (' + currency(amounts.deposit) + ') permet aux musiciens de bloquer la date. Cet acompte devra être réglé par virement dans un délai maximum d’un mois après l’acceptation du devis.',
-    'Le reste du règlement devra être fait la semaine suivant l’événement.',
-    'La restauration devra être prise en charge par l’organisation pour les membres du groupe.'
+  y += 17;
+  const conditions = invoice ? [
+    'Devis de référence : ' + quoteId + (fields.invoiceOrder ? ' · Bon de commande : ' + fields.invoiceOrder : ''),
+    'Règlement par virement au plus tard le ' + frenchQuoteDate(invoice.due) + '.',
+    ...(invoice.clientType === 'business' ? [
+      'Escompte pour paiement anticipé : néant. Pénalités de retard : taux de refinancement de la BCE majoré de 10 points. Indemnité forfaitaire pour frais de recouvrement : 40 €.'
+    ] : [])
+  ] : [
+    'L’envoi de ce devis ne vaut pas engagement de la part des Corsaires du Swing. Seule la confirmation écrite de la disponibilité du groupe après acceptation du devis vaut engagement.',
+    'L’acompte de 30 % du total, arrondi à la dizaine d’euros la plus proche, est à régler par virement dans le mois suivant l’acceptation du devis pour bloquer la date.',
+    'Le solde est à régler la semaine suivant l’événement. La restauration des musiciens est à la charge de l’organisation.'
   ];
-  if (iban) conditions.push('IBAN : ' + iban);
+  ensureRoom(27);
+  text(invoice ? 'RÈGLEMENT' : 'CONDITIONS', margin, y, {font: bold, color: accent});
+  y += 17;
   for (const paragraph of conditions) {
     const lines = wrap(paragraph, right - margin, 9.5);
-    ensureRoom(lines.length * 13 + 8);
+    ensureRoom(lines.length * 12 + 5);
     for (const line of lines) {
-      text(line, margin, y, {size: 9.5});
-      y += 13;
+      text(line, margin, y, {size: 9.5, color: muted});
+      y += 12;
     }
-    y += 8;
+    y += 5;
+  }
+
+  const taxNote = '* ' + (fields.quoteTaxNote || 'Mention de TVA à confirmer avant envoi.');
+  const footnote = wrap(taxNote, right - margin, 9);
+  const totalTtc = invoice && fields.quoteTaxNote;
+  const totalHeight = totalTtc ? 74 : 62;
+  const footerHeight = totalHeight + 10 + footnote.length * 12 + (iban ? 39 : 0);
+  ensureRoom(footerHeight + 12);
+  y = height - 45 - footerHeight;
+  if (iban) {
+    box(margin, y, right - margin, 30, blue);
+    text('IBAN', margin + 12, y + 8, {font: bold, color: accent, size: 11});
+    text(iban, margin + 64, y + 8, {font: bold, size: 11});
+    y += 39;
+  }
+  box(margin, y, right - margin, totalHeight, black);
+  text(invoice ? 'ACOMPTE DÉJÀ VERSÉ' : 'ACOMPTE · 30 % ARRONDI', margin + 14, y + 9,
+    {font: bold, size: 9, color: white});
+  text(currency(invoice ? invoice.paid : amounts.deposit), margin + 14, y + 25,
+    {font: bold, size: 19, color: white});
+  text('TOTAL HT*', right - 14, y + 9, {font: bold, size: 9, color: white, align: 'right'});
+  text(currency(amounts.total), right - 14, y + 24, {font: bold, size: 23, color: white, align: 'right'});
+  if (invoice) {
+    text('NET À PAYER : ' + currency(amounts.total - invoice.paid), margin + 14, y + 49, {font: bold, color: white});
+    if (totalTtc) text('Total TTC : ' + currency(amounts.total), right - 14, y + 49,
+      {font: bold, size: 11, color: white, align: 'right'});
+  }
+  y += totalHeight + 10;
+  for (const line of footnote) {
+    text(line, margin, y, {size: 9, color: muted});
+    y += 12;
   }
   return pdf.save();
 }
@@ -290,29 +351,72 @@ function loadQuoteFontkit() {
   });
 }
 
+function showInvoicePanel(open) {
+  byId('invoicePanel').hidden = !open;
+  byId('invoiceToggle').setAttribute('aria-expanded', String(open));
+}
+
+function toggleInvoicePanel() {
+  const open = byId('invoicePanel').hidden;
+  showInvoicePanel(open);
+  if (!open) return;
+  const today = localDate();
+  if (!byId('invoiceDate').value) byId('invoiceDate').value = today;
+  if (!byId('invoiceDue').value) {
+    const eventDate = byId('quoteEventDate').value;
+    const base = new Date((eventDate > today ? eventDate : today) + 'T12:00:00');
+    base.setDate(base.getDate() + 7);
+    byId('invoiceDue').value = localDate(base);
+  }
+  byId('invoiceNumber').focus();
+}
+
 async function downloadQuote(event) {
   event.preventDefault();
-  const button = byId('quoteDownload');
-  const status = byId('quoteStatus');
-  if (button.disabled) return;
+  await downloadBillingDocument(false);
+}
+
+async function downloadBillingDocument(isInvoice) {
+  const button = byId(isInvoice ? 'invoiceDownload' : 'quoteDownload');
+  const otherButton = byId(isInvoice ? 'quoteDownload' : 'invoiceDownload');
+  const status = byId(isInvoice ? 'invoiceStatus' : 'quoteStatus');
+  if (button.disabled || otherButton?.disabled) return;
   const fields = readQuoteFields();
-  if (!fields.quoteClient || !fields.quoteEvent) {
-    status.textContent = 'Renseigne le nom du client et l’événement.';
+  if (!fields.quoteClient || !fields.quoteEvent || !fields.quoteEventDate || (!isInvoice && !fields.quoteDate)) {
+    status.textContent = 'Renseigne le nom du client, l’événement et les dates du document.';
     return;
   }
   const data = currentBillingData();
-  const iban = byId('quoteIban').value.trim();
+  let invoice = null;
+  if (isInvoice) {
+    if (!fields.invoiceNumber || !fields.quoteAddress || !fields.invoiceIssuerAddress
+        || !fields.invoiceDate || !fields.invoiceDue || fields.invoiceDue < fields.invoiceDate) {
+      status.textContent = 'Renseigne le numéro, les deux adresses et une échéance au moins égale à la date d’émission.';
+      return;
+    }
+    const paid = Math.round(numberValue('invoicePaid') * 100);
+    if (paid < 0 || paid > quoteAmounts(data).total) {
+      status.textContent = 'L’acompte déjà versé doit être compris entre zéro et le total.';
+      return;
+    }
+    invoice = {number: fields.invoiceNumber, date: fields.invoiceDate, due: fields.invoiceDue,
+      clientType: fields.invoiceClientType, paid};
+  }
+  const iban = fields.quoteIban;
   button.disabled = true;
   status.textContent = 'Préparation du PDF…';
   try {
-    const assets = ['logo-devis.png', 'vendor/Nunito-Bold.ttf'].map(async path => {
+    const assets = ['logo-devis-transparent.png', 'vendor/Nunito-Bold.ttf'].map(async path => {
       const response = await fetch(new URL(path, document.baseURI));
       if (!response.ok) throw new Error('Ressource de devis indisponible : ' + path);
       return response.arrayBuffer();
     });
     const [logoBytes, titleFontBytes] = await Promise.all([...assets, loadQuoteFontkit()]);
-    const bytes = await createQuotePdf(fields, data, iban, logoBytes, titleFontBytes);
-    const filename = quoteReference(fields.quoteClient).replace(/[<>:"/\\|?*]/g, '-').replace(/[. ]+$/, '');
+    const bytes = await createQuotePdf(fields, data, iban, logoBytes, titleFontBytes, invoice);
+    const reference = invoice
+      ? (fields.quoteTaxNote ? 'Facture-' : 'Projet-facture-') + invoice.number
+      : quoteReference(fields.quoteClient);
+    const filename = reference.replace(/[<>:"/\\|?*]/g, '-').replace(/[. ]+$/, '');
     const url = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
     const link = document.createElement('a');
     link.href = url;
@@ -325,10 +429,12 @@ async function downloadQuote(event) {
       if (iban) localStorage.setItem(quoteIbanKey, iban);
       else localStorage.removeItem(quoteIbanKey);
     } catch {}
-    status.textContent = 'Devis PDF généré.';
+    status.textContent = invoice
+      ? (fields.quoteTaxNote ? 'Facture PDF générée.' : 'Projet de facture généré. Vérifie la mention de TVA avant envoi.')
+      : 'Devis PDF généré.';
   } catch (error) {
     console.error(error);
-    status.textContent = 'Le devis n’a pas pu être généré. Réessaie après avoir rechargé la page.';
+    status.textContent = 'Le PDF n’a pas pu être généré. Réessaie après avoir rechargé la page.';
   } finally {
     button.disabled = false;
   }
@@ -336,11 +442,12 @@ async function downloadQuote(event) {
 
 function initializeQuote() {
   loadQuoteFields();
-  try { byId('quoteIban').value = localStorage.getItem(quoteIbanKey) || ''; } catch {}
   const cost = byId('cost7');
   cost.addEventListener('input', refreshQuoteOtherField);
   cost.addEventListener('change', refreshQuoteOtherField);
   byId('quoteForm').addEventListener('submit', downloadQuote);
+  byId('invoiceToggle')?.addEventListener('click', toggleInvoicePanel);
+  byId('invoiceDownload')?.addEventListener('click', () => downloadBillingDocument(true));
   const siret = byId('quoteSiret');
   if (!siret) return;
   siret.addEventListener('input', clearSiretLookup);
