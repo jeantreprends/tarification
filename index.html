@@ -26,6 +26,16 @@ button,input,select{font:inherit}
 h1{font-size:25px;line-height:1.1;margin:0;letter-spacing:-.03em}
 .top-btn{height:38px;border:1px solid var(--button-border);border-radius:999px;background:var(--card);color:var(--text);padding:0 12px;font-size:12px;font-weight:750;display:flex;align-items:center;gap:7px;box-shadow:var(--shadow);cursor:pointer;touch-action:manipulation}
 .top-btn.active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.account-dialog{width:min(440px,calc(100% - 28px));margin:auto;padding:20px;color:var(--text)}
+.account-dialog::backdrop{background:rgba(15,30,40,.44)}
+.account-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.account-heading h2{margin:0}
+.account-dialog form{margin:0}
+.account-dialog input{margin-bottom:8px}
+.account-dialog .account-actions{margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.account-dialog .account-link{border:0;background:transparent;color:var(--accent);font-size:12px;cursor:pointer;padding:8px 0}
+.account-dialog button:disabled{opacity:.6;cursor:wait}
+.account-dialog #accountUserEmail{overflow-wrap:anywhere;margin:0}
 .layout{display:grid;grid-template-columns:1.08fr .92fr;gap:12px;align-items:start}
 .stack{display:grid;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
@@ -90,7 +100,9 @@ body.dark .save-btn{color:#10202a}
 @media(max-width:390px){.real-grid{grid-template-columns:1fr 1fr}.real-input{grid-column:1/-1}.result-grid{column-gap:10px}.result-item strong{font-size:15px}}
 </style>
 <script defer src="vendor/pdf-lib.min.js"></script>
-<script defer src="devis.js?v=swing-bleu-maquette"></script>
+<script defer src="devis.js?v=comptes"></script>
+<script defer crossorigin="anonymous" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
+<script defer src="account.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -98,9 +110,38 @@ body.dark .save-btn{color:#10202a}
     <h1>Tarification & marge</h1>
     <div class="top-actions">
       <button id="tableToggle" class="top-btn" type="button" onclick="toggleTable()" aria-pressed="false">Voir en tableau</button>
+      <button id="accountBtn" class="top-btn" type="button" aria-haspopup="dialog">Connexion</button>
       <button id="themeToggle" class="top-btn" type="button" onclick="toggleTheme()" aria-pressed="false"><span id="themeIcon">☾</span><span id="themeLabel">Nuit</span></button>
     </div>
   </div>
+
+  <dialog id="accountDialog" class="card account-dialog" aria-labelledby="accountTitle">
+    <div class="account-heading">
+      <h2 id="accountTitle">Mon compte</h2>
+      <form method="dialog"><button class="history-btn" type="submit" aria-label="Fermer">Fermer</button></form>
+    </div>
+    <div id="accountLoggedOut">
+      <form id="accountEmailStep">
+        <label for="accountEmail">Adresse e-mail</label>
+        <input id="accountEmail" type="email" autocomplete="email" maxlength="254" required>
+        <button id="accountSend" class="save-btn" type="submit" disabled>Recevoir un code</button>
+      </form>
+      <form id="accountCodeStep" hidden>
+        <label for="accountCode">Code reçu par e-mail</label>
+        <input id="accountCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" required>
+        <button id="accountVerify" class="save-btn" type="submit" disabled>Se connecter</button>
+        <button id="accountRetry" class="account-link" type="button">Demander un nouveau code</button>
+      </form>
+    </div>
+    <div id="accountLoggedIn" hidden>
+      <p id="accountUserEmail"></p>
+      <div class="account-actions">
+        <button id="accountImport" class="history-btn" type="button" hidden>Importer les calculs de ce navigateur</button>
+        <button id="accountSignOut" class="history-btn" type="button">Se déconnecter</button>
+      </div>
+    </div>
+    <p id="accountStatus" class="billing-status" role="status"></p>
+  </dialog>
 
   <div class="layout">
     <section class="card">
@@ -293,6 +334,10 @@ var rates={"La courte Swing":1200,"La Swing tout-terrain":1500,"La complète du 
 var HISTORY_KEY='tarification-history-v1';
 var DEFAULT_FEE_PER_MUSICIAN=150;
 var activeBillingId=null;
+var billingAccountId=null;
+function billingStorageKey(key){
+  return billingAccountId ? key + ':account:' + billingAccountId : key;
+}
 function byId(id){return document.getElementById(id)}
 function numberValue(id){var n=byId(id);if(!n)return 0;var v=parseFloat(String(n.value).replace(',','.'));return isNaN(v)?0:v}
 function euro(value){var n=isFinite(value)?value:0;try{return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n)}catch(e){return n.toFixed(2).replace('.',',')+' €'}}
@@ -321,8 +366,8 @@ function changeMusicians(delta){var i=byId('musicians');if(!i)return;var c=Math.
 function toggleTable(){var card=byId('tableCard'),button=byId('tableToggle'),open=!card.classList.contains('open');card.classList.toggle('open',open);button.classList.toggle('active',open);button.setAttribute('aria-pressed',open?'true':'false');button.textContent=open?'Masquer le tableau':'Voir en tableau';if(open)calculate()}
 function currentBillingData(){return{formula:byId('formula')?byId('formula').value:'La courte Swing',customRate:numberValue('customRate'),musicians:numberValue('musicians'),feePerMusician:currentFeePerMusician(),cost4:numberValue('cost4'),cost5:numberValue('cost5'),cost6:numberValue('cost6'),cost7:numberValue('cost7'),actual:numberValue('actual')}}
 function totalFromData(d){if(!d)return 0;var net=d.formula==='Autre'?Number(d.customRate||0):(rates[d.formula]||0),costs=Number(d.cost4||0)+Number(d.cost5||0)+Number(d.cost6||0)+Number(d.cost7||0);return net+costs}
-function readHistory(){try{var p=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(p)?p:[]}catch(e){return[]}}
-function writeHistory(h){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(h));return true}catch(e){alert("Impossible d'enregistrer l'historique dans ce navigateur.");return false}}
+function readHistory(key=billingStorageKey(HISTORY_KEY)){try{var p=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(p)?p:[]}catch(e){return[]}}
+function writeHistory(h){try{localStorage.setItem(billingStorageKey(HISTORY_KEY),JSON.stringify(h));return true}catch(e){alert("Impossible d'enregistrer l'historique dans ce navigateur.");return false}}
 function defaultBillingName(){var n=new Date();try{return'Facturation '+n.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return'Nouvelle facturation'}}
 function setActiveBilling(item,message){
   activeBillingId=item?item.id:null;
@@ -378,7 +423,28 @@ function toggleHistory(){byId('historyCard').classList.toggle('open')}
 function applyTheme(theme){var dark=theme==='dark';document.body.classList.toggle('dark',dark);byId('themeToggle').setAttribute('aria-pressed',dark?'true':'false');byId('themeIcon').textContent=dark?'☀':'☾';byId('themeLabel').textContent=dark?'Jour':'Nuit';try{localStorage.setItem('tarification-theme',theme)}catch(e){}}
 function toggleTheme(){applyTheme(document.body.classList.contains('dark')?'light':'dark')}
 function initializeTheme(){var saved=null;try{saved=localStorage.getItem('tarification-theme')}catch(e){}applyTheme(saved==='dark'?'dark':'light')}
-function initialize(){initializeTheme();formulaChanged();renderHistory();initializeQuote()}
+function activateBillingAccount(id){
+  billingAccountId=id;
+  byId('formula').selectedIndex=0;
+  for(const field of ['customRate','musicians','feePerMusician','cost4','cost5','cost6','cost7','actual']){
+    const input=byId(field);
+    input.value=input.defaultValue;
+  }
+  setActiveBilling(null);
+  loadQuoteFields();
+  formulaChanged();
+  renderHistory();
+}
+function initialize(){
+  initializeTheme();
+  formulaChanged();
+  renderHistory();
+  initializeQuote();
+  window.addEventListener('storage', event => {
+    if(event.key===billingStorageKey(HISTORY_KEY))renderHistory();
+  });
+  if(typeof initializeAccount==='function')initializeAccount();
+}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize);else initialize();
 </script>
 </body>

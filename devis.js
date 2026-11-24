@@ -7,6 +7,9 @@ const quoteFieldIds = [
   'invoiceDue', 'invoicePaid', 'invoiceOrder', 'invoiceIssuerAddress'
 ];
 const quoteIbanKey = 'tarification-quote-iban-v1';
+function quoteIbanStorageKey() {
+  return typeof billingStorageKey === 'function' ? billingStorageKey(quoteIbanKey) : quoteIbanKey;
+}
 const defaultTaxNote = 'TVA non applicable, article 293 B du CGI';
 let siretLookup = null;
 
@@ -24,7 +27,7 @@ function loadQuoteFields(data) {
   const taxNote = byId('quoteTaxNote');
   if (taxNote && !taxNote.value) taxNote.value = defaultTaxNote;
   if (data?.quoteIban == null) {
-    try { byId('quoteIban').value = localStorage.getItem(quoteIbanKey) || ''; } catch {}
+    try { byId('quoteIban').value = localStorage.getItem(quoteIbanStorageKey()) || ''; } catch {}
   }
   if (byId('invoicePanel')) {
     byId('invoiceClientType').value = data?.invoiceClientType || 'individual';
@@ -414,6 +417,7 @@ async function downloadBillingDocument(isInvoice) {
       clientType: fields.invoiceClientType, paid};
   }
   const iban = fields.quoteIban;
+  const ibanKey = quoteIbanStorageKey();
   button.disabled = true;
   status.textContent = 'Préparation du PDF…';
   try {
@@ -424,6 +428,7 @@ async function downloadBillingDocument(isInvoice) {
     });
     const [logoBytes, regularFontBytes, boldFontBytes] = await Promise.all([...assets, loadQuoteFontkit()]);
     const bytes = await createQuotePdf(fields, data, iban, logoBytes, regularFontBytes, boldFontBytes, invoice);
+    if (ibanKey !== quoteIbanStorageKey()) return;
     const reference = invoice
       ? (fields.quoteTaxNote ? 'Facture-' : 'Projet-facture-') + invoice.number
       : quoteReference(fields.quoteClient);
@@ -437,8 +442,8 @@ async function downloadBillingDocument(isInvoice) {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     try {
-      if (iban) localStorage.setItem(quoteIbanKey, iban);
-      else localStorage.removeItem(quoteIbanKey);
+      if (iban) localStorage.setItem(ibanKey, iban);
+      else localStorage.removeItem(ibanKey);
     } catch {}
     status.textContent = invoice
       ? (fields.quoteTaxNote ? 'Facture PDF générée.' : 'Projet de facture généré. Vérifie la mention de TVA avant envoi.')
