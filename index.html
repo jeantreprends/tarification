@@ -63,7 +63,7 @@ h3 { font-size: 1.08rem; }
 .account-link { background: none; border: 0; color: var(--accent); }
 #accountUserEmail { overflow-wrap: anywhere; }
 #accountStatus.bad { color: var(--bad); }
-.tabs { display: flex; gap: .35rem; padding-top: .75rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: .35rem; padding-top: .75rem; }
 .tab { appearance: none; color: var(--muted); background: transparent; border: 0; border-bottom: 3px solid transparent; padding: .75rem .82rem; font-size: .94rem; font-weight: 700; }
 .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 .tab[aria-selected="true"]:focus-visible { outline-offset: -4px; }
@@ -234,6 +234,7 @@ dialog form { display: grid; gap: 1rem; }
     <button class="tab" id="tabCalcul" type="button" role="tab" aria-controls="panelCalcul" aria-selected="true">Calcul</button>
     <button class="tab" id="tabDevis" type="button" role="tab" aria-controls="panelDevis" aria-selected="false" tabindex="-1">Devis et facture</button>
     <button class="tab" id="tabHistorique" type="button" role="tab" aria-controls="panelHistorique" aria-selected="false" tabindex="-1">Historique <span class="tab-count" id="historyTabCount"></span></button>
+    <button class="tab" id="tabSuivi" type="button" role="tab" aria-controls="panelSuivi" aria-selected="false" tabindex="-1">Suivi des prestations</button>
   </div>
   <div class="layout">
     <section class="panel" id="panelCalcul" role="tabpanel" aria-labelledby="tabCalcul">
@@ -417,6 +418,13 @@ dialog form { display: grid; gap: 1rem; }
       </section>
     </section>
 
+    <section class="panel full" id="panelSuivi" role="tabpanel" aria-labelledby="tabSuivi" hidden>
+      <h2 class="panel-title">Suivi des prestations</h2>
+      <div class="card">
+        <a class="button primary" href="https://script.google.com/macros/s/AKfycbx4-8lc6SNLE-hqINckACegEAifJx4iI0XcWx7w-ThGXsx0FPdYDHR0an1R4_2_dlcQ/exec" target="_blank" rel="noopener noreferrer">Ouvrir le suivi Gmail ↗</a>
+      </div>
+    </section>
+
     <aside class="aside" id="estimatePanel" aria-label="Récapitulatif du tarif">
       <section class="card">
         <div class="hero">
@@ -592,7 +600,7 @@ function renderHistory(){
     list.append(row);
   }
 }
-const recipeTabs=['Calcul','Devis','Historique'];
+const recipeTabs=['Calcul','Devis','Historique','Suivi'];
 function showPanel(index, focus=false){
   recipeTabs.forEach((name,i)=>{
     const tab=byId('tab'+name);
@@ -602,7 +610,7 @@ function showPanel(index, focus=false){
     byId('panel'+name).hidden=!selected;
     if(selected&&focus)tab.focus();
   });
-  byId('estimatePanel').hidden=index===2;
+  byId('estimatePanel').hidden=index>=2;
   byId('panelHistorique').style.gridColumn='1 / -1';
   byId('goToQuoteBtn').hidden=index!==0;
   window.scrollTo(0,0);
