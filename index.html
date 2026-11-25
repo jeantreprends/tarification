@@ -79,6 +79,14 @@ h3 { font-size: 1.08rem; }
 .full { grid-column: 1 / -1; }
 .field label { display: block; font-weight: 700; font-size: .9rem; margin-bottom: .33rem; }
 input, textarea, select { width: 100%; min-width: 0; min-height: 2.8rem; padding: .55rem .68rem; color: var(--ink); background-color: var(--surface); border: 1px solid #b5cad4; border-radius: .55rem; }
+input[type="date"] {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 textarea { display: block; resize: vertical; }
 select { appearance: none; padding-right: 2.05rem; background-image: linear-gradient(45deg,transparent 49%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 49%,transparent 50%); background-position: calc(100% - 16px) 50%,calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 .currency-input { position: relative; }
@@ -162,6 +170,7 @@ dialog form { display: grid; gap: 1rem; }
   .tab { padding-inline: .5rem; }
   .musician-control { grid-template-columns: 2.2rem 1fr 2.2rem; }
   .history-item { grid-template-columns: minmax(0, 1fr); }
+  .quote-form .form-grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
 <script defer src="devis.js?v=comptes"></script>
