@@ -1,6 +1,6 @@
 // Ajouter ce fichier au projet de recette contenant Relances.gs.
 function dossierDevisSuivi_() {
-  const id = PropertiesService.getScriptProperties().getProperty('DOSSIER_DEVIS');
+  const id = PropertiesService.getScriptProperties().getProperty('DOSSIER_DEVIS')?.trim();
   if (!id) throw new Error('Ajoute la propriété de script DOSSIER_DEVIS avec l’identifiant du dossier Devis.');
   return id;
 }
@@ -128,7 +128,7 @@ const PAGE_SUIVI_ = `<!doctype html><html lang="fr"><head><base target="_blank">
 <label>Réponse<select id="type"><option value="contact">Premier échange</option><option value="devis">Envoi du devis</option><option value="relance">Relance douce</option></select></label>
 <label>Ton<select id="ton"><option value="vous">Chaleureux · vous</option><option value="tu">Familier · tu</option><option value="pro">Institutionnel</option></select></label>
 <label>Salutation<input id="salut" value="Bonjour,"></label>
-<div id="pieces" hidden><label>Devis enregistré sur Drive<select id="pdf"></select></label><a id="voir" hidden rel="noopener">Vérifier le PDF</a><label><input type="checkbox" id="ok"> J’ai vérifié le destinataire, le montant et les frais sur ce devis.</label></div>
+<div id="pieces" hidden><label>Devis enregistré sur Drive<select id="pdf"></select></label><span id="etatPdf" role="status"></span> <button type="button" id="rechargerPdf" hidden>Réessayer</button> <a id="voir" hidden rel="noopener">Vérifier le PDF</a><label><input type="checkbox" id="ok"> J’ai vérifié le destinataire, le montant et les frais sur ce devis.</label></div>
 <label>Texte du brouillon<textarea id="texte" rows="8"></textarea></label><button id="preparer">Préparer le brouillon Gmail</button></section><script>
 const E=id=>document.getElementById(id);
 const run=(nom,...args)=>new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[nom](...args));
@@ -140,8 +140,40 @@ devis:["Comme convenu, je vous joins notre devis. Est-ce que le format vous conv
 relance:["Je reviens vers vous pour votre événement. Avez-vous eu le temps de regarder notre proposition ?","Je reviens vers toi pour la fanfare. Tu as pu jeter un œil à notre proposition ?","Je me permets de revenir vers vous au sujet de notre proposition. Avez-vous pu l’examiner ?"]};
 function modele(){const i=E('ton').selectedIndex;E('texte').value=E('salut').value+'\\n\\n'+textes[E('type').value][i]+'\\n\\n'+['À bientôt !','À très vite,','Bien cordialement,'][i]+'\\nJean Lorilleux';}
 function options(el,items,prompt){el.replaceChildren(new Option(prompt,''));for(const x of items)el.add(new Option(x.nom,x.id));}
-E('fil').onchange=async()=>{const n=++sequence;dossier=null;E('edition').hidden=true;E('gmail').hidden=true;E('ok').checked=false;E('etat').textContent='';if(!E('fil').value)return;try{const d=await run('ouvrirSuivi',E('fil').value);if(n!==sequence)return;dossier=d;E('gmail').href=d.url;E('gmail').hidden=false;E('edition').hidden=d.brouillon||!d.contact;E('etat').textContent=d.brouillon?'Brouillon existant dans Gmail.':!d.contact?'Vérifie les destinataires dans Gmail.':'';E('contact').textContent=d.contact;E('type').value=E('fil').selectedOptions[0].text.startsWith('À relancer')?'relance':'contact';E('pieces').hidden=true;E('ton').selectedIndex=0;E('salut').value='Bonjour,';modele();}catch(e){if(n===sequence)erreur(e)}};
-E('type').onchange=async()=>{modele();E('ok').checked=false;E('pieces').hidden=E('type').value!=='devis';if(!E('pieces').hidden){E('voir').hidden=true;options(E('pdf'),[],'Chargement…');try{fichiers=await run('listerDevisSuivi');options(E('pdf'),fichiers,'Choisir le PDF');}catch(e){erreur(e)}}};
+E('fil').onchange=async()=>{const n=++sequence;requetePdf++;dossier=null;E('edition').hidden=true;E('gmail').hidden=true;E('ok').checked=false;E('etat').textContent='';if(!E('fil').value)return;try{const d=await run('ouvrirSuivi',E('fil').value);if(n!==sequence)return;dossier=d;E('gmail').href=d.url;E('gmail').hidden=false;E('edition').hidden=d.brouillon||!d.contact;E('etat').textContent=d.brouillon?'Brouillon existant dans Gmail.':!d.contact?'Vérifie les destinataires dans Gmail.':'';E('contact').textContent=d.contact;E('type').value=E('fil').selectedOptions[0].text.startsWith('À relancer')?'relance':'contact';E('pieces').hidden=true;E('ton').selectedIndex=0;E('salut').value='Bonjour,';modele();}catch(e){if(n===sequence)erreur(e)}};
+let requetePdf=0;
+async function chargerDevis(){
+  const numero=++requetePdf;
+  fichiers=[];
+  E('ok').checked=false;
+  E('voir').hidden=true;
+  E('pdf').disabled=true;
+  E('etatPdf').textContent='';
+  E('rechargerPdf').hidden=true;
+  options(E('pdf'),[],'Chargement…');
+  const attente=setTimeout(()=>{
+    if(numero!==requetePdf)return;
+    options(E('pdf'),[],'En attente de Drive');
+    E('etatPdf').textContent='Drive tarde à répondre. Vérifie la dernière exécution de listerDevisSuivi dans Apps Script ou réessaie.';
+    E('rechargerPdf').hidden=false;
+  },30000);
+  try{
+    const liste=await run('listerDevisSuivi');
+    if(numero!==requetePdf)return;
+    fichiers=liste;
+    options(E('pdf'),fichiers,fichiers.length?'Choisir le PDF':'Aucun PDF dans ce dossier');
+    E('etatPdf').textContent='';
+    E('pdf').disabled=!fichiers.length;
+    E('rechargerPdf').hidden=Boolean(fichiers.length);
+  }catch(e){
+    if(numero!==requetePdf)return;
+    options(E('pdf'),[],'Liste indisponible');
+    E('etatPdf').textContent=e.message||String(e);
+    E('rechargerPdf').hidden=false;
+  }finally{clearTimeout(attente);}
+}
+E('type').onchange=()=>{modele();E('ok').checked=false;E('pieces').hidden=E('type').value!=='devis';if(E('pieces').hidden)requetePdf++;else chargerDevis();};
+E('rechargerPdf').onclick=chargerDevis;
 E('ton').onchange=modele;E('salut').onchange=modele;
 E('pdf').onchange=()=>{const f=fichiers.find(x=>x.id===E('pdf').value);E('ok').checked=false;E('voir').hidden=!f;if(f)E('voir').href=f.url;};
 E('preparer').onclick=async()=>{if(enCours||!dossier)return;const f=fichiers.find(x=>x.id===E('pdf').value);if(E('type').value==='devis'&&(!f||!E('ok').checked)){erreur(new Error('Vérifie le PDF et coche la validation.'));return;}
