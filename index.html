@@ -7,6 +7,7 @@
 <style>
 :root {
   color-scheme: light;
+  scrollbar-gutter: stable;
   --background: #edf3f6;
   --surface: #fff;
   --ink: #12313f;
@@ -143,9 +144,14 @@ details[open] > .detail-summary::before { transform: rotate(45deg); }
 .quote-more > .form-grid { margin-top: .83rem; }
 .action-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .action-row .billing-status { flex-basis: 100%; }
+.billing-actions { display: grid; gap: .75rem; min-width: 0; }
+.drive-actions { display: grid; gap: .45rem; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--surface); }
+.drive-actions-label { color: var(--muted); font-size: .85rem; font-weight: 800; }
+.drive-actions .history-btn { background: var(--surface); }
+.billing-actions .billing-status { overflow-wrap: anywhere; }
 .invoice-fields { min-inline-size: 0; margin: 0; }
 .invoice-fields legend { padding-inline: .35rem; font-weight: 900; }
-.invoice-fields .action-row { margin-top: 1rem; }
+.invoice-fields .billing-actions { margin-top: 1rem; }
 .history-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
 .history-search { max-width: 25rem; }
 .history-item { display: grid; grid-template-columns: 1fr auto; gap: .65rem; border-top: 1px solid var(--line); padding: .82rem 0; align-items: center; overflow-wrap: anywhere; }
@@ -172,6 +178,8 @@ dialog form { display: grid; gap: 1rem; }
   .musician-control { grid-template-columns: 2.2rem 1fr 2.2rem; }
   .history-item { grid-template-columns: minmax(0, 1fr); }
   .quote-form .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .billing-actions .action-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .billing-actions button { white-space: normal; text-align: center; }
 }
 </style>
 <script defer src="devis.js?v=drive"></script>
@@ -347,12 +355,19 @@ dialog form { display: grid; gap: 1rem; }
         </div>
 
         </section>
-        <div class="action-row quote-actions">
+        <div class="billing-actions">
+          <div class="action-row">
+            <button id="quoteDownload" class="save-btn" type="submit">Télécharger le devis PDF</button>
+            <button id="invoiceToggle" class="save-btn update-btn" type="button" aria-expanded="false" aria-controls="invoicePanel">Transformer en facture</button>
+          </div>
+          <div class="drive-actions" role="group" aria-labelledby="quoteDriveLabel">
+            <div id="quoteDriveLabel" class="drive-actions-label">Google Drive</div>
+            <div class="action-row">
+              <button id="quoteDriveSave" class="save-btn update-btn" type="button">Enregistrer sur le Drive</button>
+              <button id="quoteDriveFolder" class="history-btn" type="button">Choisir le dossier Drive</button>
+            </div>
+          </div>
           <div id="quoteStatus" class="billing-status" role="status"></div>
-          <button id="quoteDownload" class="save-btn" type="submit">Télécharger le devis PDF</button>
-          <button id="quoteDriveSave" class="save-btn update-btn" type="button">Enregistrer sur le Drive</button>
-          <button id="quoteDriveFolder" class="history-btn" type="button">Choisir le dossier Drive</button>
-          <button id="invoiceToggle" class="save-btn update-btn" type="button" aria-expanded="false" aria-controls="invoicePanel">Transformer en facture</button>
         </div>
         <fieldset id="invoicePanel" class="card invoice-fields" hidden>
           <legend>Facture de solde</legend>
@@ -365,11 +380,18 @@ dialog form { display: grid; gap: 1rem; }
             <div class="field"><label for="invoiceOrder">N° de bon de commande (si applicable)</label><input id="invoiceOrder" maxlength="55"></div>
             <div class="field full"><label for="invoiceIssuerAddress">Adresse complète de l’association</label><textarea id="invoiceIssuerAddress" rows="2" maxlength="160"></textarea></div>
           </div>
-          <div class="action-row">
+          <div class="billing-actions">
+            <div class="action-row">
+              <button id="invoiceDownload" class="save-btn" type="button">Télécharger la facture PDF</button>
+            </div>
+            <div class="drive-actions" role="group" aria-labelledby="invoiceDriveLabel">
+              <div id="invoiceDriveLabel" class="drive-actions-label">Google Drive</div>
+              <div class="action-row">
+                <button id="invoiceDriveSave" class="save-btn update-btn" type="button">Enregistrer sur le Drive</button>
+                <button id="invoiceDriveFolder" class="history-btn" type="button">Choisir le dossier Drive</button>
+              </div>
+            </div>
             <div id="invoiceStatus" class="billing-status" role="status"></div>
-            <button id="invoiceDownload" class="save-btn" type="button">Télécharger la facture PDF</button>
-            <button id="invoiceDriveSave" class="save-btn update-btn" type="button">Enregistrer sur le Drive</button>
-            <button id="invoiceDriveFolder" class="history-btn" type="button">Choisir le dossier Drive</button>
           </div>
         </fieldset>
       
