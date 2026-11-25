@@ -174,7 +174,9 @@ dialog form { display: grid; gap: 1rem; }
   .quote-form .form-grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
-<script defer src="devis.js?v=numeros"></script>
+<script defer src="devis.js?v=drive"></script>
+<script defer src="drive-config.js"></script>
+<script defer src="drive-export.js"></script>
 <script defer crossorigin="anonymous" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
 <script defer src="account-config.js"></script>
 <script defer src="billing-sync.js"></script>
@@ -348,12 +350,14 @@ dialog form { display: grid; gap: 1rem; }
         <div class="action-row quote-actions">
           <div id="quoteStatus" class="billing-status" role="status"></div>
           <button id="quoteDownload" class="save-btn" type="submit">Télécharger le devis PDF</button>
+          <button id="quoteDriveSave" class="save-btn update-btn" type="button">Enregistrer sur le Drive</button>
+          <button id="quoteDriveFolder" class="history-btn" type="button">Choisir le dossier Drive</button>
           <button id="invoiceToggle" class="save-btn update-btn" type="button" aria-expanded="false" aria-controls="invoicePanel">Transformer en facture</button>
         </div>
         <fieldset id="invoicePanel" class="card invoice-fields" hidden>
           <legend>Facture de solde</legend>
           <div class="form-grid">
-            <div class="field"><label for="invoiceNumber">Numéro de facture</label><input id="invoiceNumber" value="F-" maxlength="45" spellcheck="false" aria-describedby="invoiceNumberHelp"><div id="invoiceNumberHelp" class="help">Utilise le prochain numéro de ta séquence de factures.</div></div>
+            <div class="field"><label for="invoiceNumber">Numéro de facture</label><input id="invoiceNumber" value="F-CDSx" maxlength="45" spellcheck="false" aria-describedby="invoiceNumberHelp"><div id="invoiceNumberHelp" class="help">Utilise le prochain numéro de ta séquence de factures.</div></div>
             <div class="field"><label for="invoiceClientType">Type de client</label><select id="invoiceClientType"><option value="individual">Particulier</option><option value="business">Professionnel</option><option value="public">Organisme public</option></select></div>
             <div class="field"><label for="invoiceDate">Date d’émission</label><input id="invoiceDate" type="date"></div>
             <div class="field"><label for="invoiceDue">Date d’échéance</label><input id="invoiceDue" type="date"></div>
@@ -364,6 +368,8 @@ dialog form { display: grid; gap: 1rem; }
           <div class="action-row">
             <div id="invoiceStatus" class="billing-status" role="status"></div>
             <button id="invoiceDownload" class="save-btn" type="button">Télécharger la facture PDF</button>
+            <button id="invoiceDriveSave" class="save-btn update-btn" type="button">Enregistrer sur le Drive</button>
+            <button id="invoiceDriveFolder" class="history-btn" type="button">Choisir le dossier Drive</button>
           </div>
         </fieldset>
       
@@ -595,6 +601,7 @@ function activateBillingAccount(id){
 function initialize(){
   formulaChanged();
   initializeQuote();
+  initializeDocumentDrive();
   renderHistory();
   recipeTabs.forEach((name,index)=>{
     const button=byId('tab'+name);
@@ -617,7 +624,7 @@ function initialize(){
   // Charge la bibliothèque PDF seulement au premier export.
   const exportDocument=downloadBillingDocument;
   let loadingPdf;
-  downloadBillingDocument=async isInvoice=>{
+  downloadBillingDocument=async (isInvoice, deliverPdf)=>{
     if(!window.PDFLib){
       const button=byId(isInvoice?'invoiceDownload':'quoteDownload');
       const status=byId(isInvoice?'invoiceStatus':'quoteStatus');
@@ -640,7 +647,7 @@ function initialize(){
         button.disabled=false;
       }
     }
-    return exportDocument(isInvoice);
+    return exportDocument(isInvoice, deliverPdf);
   };
   window.addEventListener('storage',event=>{
     if(event.key===billingStorageKey(HISTORY_KEY))renderHistory();
