@@ -2,7 +2,7 @@
 
 const quoteFieldIds = [
   'quoteSiret', 'quoteClient', 'quoteEmail', 'quoteAddress', 'quoteEvent', 'quoteEventDate',
-  'quoteLocation', 'quoteDate', 'quoteDescription', 'quoteOther', 'quoteOtherDetails',
+  'quoteLocation', 'quoteNumber', 'quoteDate', 'quoteDescription', 'quoteOther', 'quoteOtherDetails',
   'quoteTaxNote', 'quoteIban', 'invoiceNumber', 'invoiceClientType', 'invoiceDate',
   'invoiceDue', 'invoicePaid', 'invoiceOrder', 'invoiceIssuerAddress'
 ];
@@ -14,7 +14,11 @@ const defaultTaxNote = 'TVA non applicable, article 293 B du CGI';
 let siretLookup = null;
 
 function readQuoteFields() {
-  return Object.fromEntries(quoteFieldIds.map(id => [id, byId(id)?.value.trim() ?? '']));
+  const fields = Object.fromEntries(quoteFieldIds.map(id => [id, byId(id)?.value.trim() ?? '']));
+  fields.quoteNumber = quoteReference(fields.quoteClient, fields.quoteNumber);
+  const invoiceNumber = invoiceReference(fields.invoiceNumber);
+  fields.invoiceNumber = invoiceNumber === 'F-' ? '' : invoiceNumber;
+  return fields;
 }
 
 function loadQuoteFields(data) {
@@ -23,6 +27,13 @@ function loadQuoteFields(data) {
     const input = byId(id);
     if (input) input.value = data?.[id] || '';
   }
+  const quoteNumber = byId('quoteNumber');
+  if (quoteNumber) {
+    const client = byId('quoteClient').value;
+    quoteNumber.dataset.suggestion = quoteReference(client);
+    quoteNumber.value = quoteReference(client, data?.quoteNumber);
+  }
+  if (byId('invoiceNumber')) byId('invoiceNumber').value = invoiceReference(data?.invoiceNumber);
   if (!byId('quoteDate').value) byId('quoteDate').value = localDate();
   const taxNote = byId('quoteTaxNote');
   if (taxNote && !taxNote.value) taxNote.value = defaultTaxNote;
@@ -32,7 +43,7 @@ function loadQuoteFields(data) {
   if (byId('invoicePanel')) {
     byId('invoiceClientType').value = data?.invoiceClientType || 'individual';
     byId('invoiceStatus').textContent = '';
-    showInvoicePanel(Boolean(data?.invoiceNumber));
+    showInvoicePanel(byId('invoiceNumber').value !== 'F-');
   }
   refreshQuoteOtherField();
   byId('quoteStatus').textContent = '';
@@ -75,7 +86,10 @@ async function lookupQuoteClient() {
       const establishment = company.matching_etablissements?.find(item => item.siret === siret)
         ?? (company.siege?.siret === siret ? company.siege : null);
       if (!establishment) continue;
-      if (client.value === originalClient) client.value = company.nom_complet || company.nom_raison_sociale || originalClient;
+      if (client.value === originalClient) {
+        client.value = company.nom_complet || company.nom_raison_sociale || originalClient;
+        updateQuoteNumberSuggestion();
+      }
       if (address.value === originalAddress) address.value = establishment.adresse || originalAddress;
       status.textContent = establishment.adresse
         ? 'Établissement trouvé. Vérifie les coordonnées de facturation.'
@@ -98,9 +112,28 @@ function refreshQuoteOtherField() {
   byId('quoteOtherField').hidden = numberValue('cost7') === 0;
 }
 
-function quoteReference(client) {
-  const name = client.trim().replace(/\s+/g, ' ').toLocaleUpperCase('fr-FR');
-  return 'CDSx' + name;
+function compactReference(value = '') {
+  return value.replace(/\s+/g, '');
+}
+
+function quoteReference(client, value) {
+  const suffix = compactReference(value).replace(/^(?:D-CDSx|CDSx)/i, '');
+  return 'D-CDSx' + (suffix || compactReference(client).toLocaleUpperCase('fr-FR'));
+}
+
+function invoiceReference(value) {
+  const number = compactReference(value);
+  if (!number || /^F-?$/i.test(number)) return 'F-';
+  return /^F/i.test(number) ? 'F' + number.slice(1) : 'F-' + number;
+}
+
+function updateQuoteNumberSuggestion() {
+  const input = byId('quoteNumber');
+  if (!input) return;
+  const next = quoteReference(byId('quoteClient').value);
+  const current = compactReference(input.value);
+  if (!current || current === 'D-CDSx' || current === input.dataset.suggestion) input.value = next;
+  input.dataset.suggestion = next;
 }
 
 function localDate(date = new Date()) {
@@ -129,7 +162,7 @@ function quoteAmounts(data) {
 async function createQuotePdf(fields, data, iban, logoBytes, regularFontBytes, boldFontBytes, invoice = null) {
   const {PDFDocument, rgb} = PDFLib;
   const pdf = await PDFDocument.create();
-  const quoteId = quoteReference(fields.quoteClient);
+  const quoteId = quoteReference(fields.quoteClient, fields.quoteNumber);
   const reference = invoice ? invoice.number : quoteId;
   const title = invoice ? (fields.quoteTaxNote ? 'Facture' : 'Projet de facture') : 'Devis';
   pdf.setTitle(title + ' ' + reference);
@@ -430,8 +463,8 @@ async function downloadBillingDocument(isInvoice) {
     const bytes = await createQuotePdf(fields, data, iban, logoBytes, regularFontBytes, boldFontBytes, invoice);
     if (ibanKey !== quoteIbanStorageKey()) return;
     const reference = invoice
-      ? (fields.quoteTaxNote ? 'Facture-' : 'Projet-facture-') + invoice.number
-      : quoteReference(fields.quoteClient);
+      ? (fields.quoteTaxNote ? '' : 'Projet-facture-') + invoice.number
+      : fields.quoteNumber;
     const filename = reference.replace(/[<>:"/\\|?*]/g, '-').replace(/[. ]+$/, '');
     const url = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
     const link = document.createElement('a');
@@ -458,6 +491,16 @@ async function downloadBillingDocument(isInvoice) {
 
 function initializeQuote() {
   loadQuoteFields();
+  const quoteNumber = byId('quoteNumber');
+  const client = byId('quoteClient');
+  client.addEventListener('input', updateQuoteNumberSuggestion);
+  quoteNumber?.addEventListener('blur', () => {
+    quoteNumber.value = quoteReference(client.value, quoteNumber.value);
+  });
+  const invoiceNumber = byId('invoiceNumber');
+  invoiceNumber?.addEventListener('blur', () => {
+    invoiceNumber.value = invoiceReference(invoiceNumber.value);
+  });
   const cost = byId('cost7');
   cost.addEventListener('input', refreshQuoteOtherField);
   cost.addEventListener('change', refreshQuoteOtherField);

@@ -174,7 +174,7 @@ dialog form { display: grid; gap: 1rem; }
   .quote-form .form-grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
-<script defer src="devis.js?v=comptes"></script>
+<script defer src="devis.js?v=numeros"></script>
 <script defer crossorigin="anonymous" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
 <script defer src="account-config.js"></script>
 <script defer src="billing-sync.js"></script>
@@ -318,6 +318,7 @@ dialog form { display: grid; gap: 1rem; }
           <div class="field"><label for="quoteEvent">Événement</label><input id="quoteEvent" maxlength="100" required></div>
           <div class="field"><label for="quoteEventDate">Date de l’événement</label><input id="quoteEventDate" type="date" required></div>
           <div class="field"><label for="quoteLocation">Lieu de l’événement</label><input id="quoteLocation" maxlength="120"></div>
+          <div class="field"><label for="quoteNumber">Numéro de devis</label><input id="quoteNumber" value="D-CDSx" maxlength="90" spellcheck="false"></div>
           <div class="field"><label for="quoteDate">Date du devis</label><input id="quoteDate" type="date" required></div>
           <div class="field full"><label for="quoteDescription">Détails de la prestation</label><textarea id="quoteDescription" rows="2" maxlength="350"></textarea></div>
           <div id="quoteOtherField" class="field full" hidden>
@@ -352,7 +353,7 @@ dialog form { display: grid; gap: 1rem; }
         <fieldset id="invoicePanel" class="card invoice-fields" hidden>
           <legend>Facture de solde</legend>
           <div class="form-grid">
-            <div class="field"><label for="invoiceNumber">Numéro de facture</label><input id="invoiceNumber" maxlength="45" aria-describedby="invoiceNumberHelp"><div id="invoiceNumberHelp" class="help">Utilise le prochain numéro de ta séquence de factures.</div></div>
+            <div class="field"><label for="invoiceNumber">Numéro de facture</label><input id="invoiceNumber" value="F-" maxlength="45" spellcheck="false" aria-describedby="invoiceNumberHelp"><div id="invoiceNumberHelp" class="help">Utilise le prochain numéro de ta séquence de factures.</div></div>
             <div class="field"><label for="invoiceClientType">Type de client</label><select id="invoiceClientType"><option value="individual">Particulier</option><option value="business">Professionnel</option><option value="public">Organisme public</option></select></div>
             <div class="field"><label for="invoiceDate">Date d’émission</label><input id="invoiceDate" type="date"></div>
             <div class="field"><label for="invoiceDue">Date d’échéance</label><input id="invoiceDue" type="date"></div>
