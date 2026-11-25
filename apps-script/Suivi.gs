@@ -69,9 +69,13 @@ function listerDevisSuivi() {
   const fichiers = [];
   while (it.hasNext()) {
     const f = it.next();
-    if (!f.isTrashed()) fichiers.push({id:f.getId(), nom:f.getName(), url:f.getUrl(), version:f.getLastUpdated().getTime()});
+    if (f.isTrashed()) continue;
+    fichiers.push({
+      id: f.getId(), nom: f.getName(), url: f.getUrl(),
+      depot: f.getDateCreated().getTime(), version: f.getLastUpdated().getTime()
+    });
   }
-  return fichiers.sort((a,b) => b.version-a.version);
+  return fichiers.sort((a, b) => b.depot - a.depot || a.nom.localeCompare(b.nom, 'fr') || a.id.localeCompare(b.id));
 }
 
 function preparerSuivi(p) {
@@ -176,7 +180,9 @@ async function chargerDevis(){
     const liste=await run('listerDevisSuivi');
     if(numero!==requetePdf)return;
     fichiers=liste;
-    options(E('pdf'),fichiers,fichiers.length?'Choisir le PDF':'Aucun PDF dans ce dossier');
+    const dateDepot = new Intl.DateTimeFormat('fr-FR', {timeZone:'Europe/Paris'});
+    const choix = fichiers.map(f => ({id:f.id, nom:dateDepot.format(f.depot)+' · '+f.nom}));
+    options(E('pdf'),choix,fichiers.length?'Choisir le PDF':'Aucun PDF dans ce dossier');
     E('etatPdf').textContent='';
     E('pdf').disabled=!fichiers.length;
     E('rechargerPdf').hidden=Boolean(fichiers.length);
