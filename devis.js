@@ -118,13 +118,13 @@ function compactReference(value = '') {
 
 function quoteReference(client, value) {
   const suffix = compactReference(value).replace(/^(?:D-CDSx|CDSx)/i, '');
-  return 'D-CDSx' + (suffix || compactReference(client).toLocaleUpperCase('fr-FR'));
+  return 'D-CDSx' + (suffix || compactReference(client)).toLocaleUpperCase('fr-FR');
 }
 
 function invoiceReference(value) {
-  const number = compactReference(value);
-  if (!number || /^F-?$/i.test(number)) return 'F-';
-  return /^F/i.test(number) ? 'F' + number.slice(1) : 'F-' + number;
+  const number = compactReference(value).toLocaleUpperCase('fr-FR');
+  if (!number || /^F-?$/.test(number)) return 'F-';
+  return number.startsWith('F') ? number : 'F-' + number;
 }
 
 function updateQuoteNumberSuggestion() {
