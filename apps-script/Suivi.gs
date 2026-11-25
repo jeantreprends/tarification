@@ -94,29 +94,39 @@ function preparerSuivi(p) {
       options.attachments = [f.getBlob()];
     }
     const texte = p.texte.trim();
-    if (d.sortant) {
-      const brouillon = d.dernier.createDraftReplyAll(texte, options);
-      try {
-        const message = brouillon.getMessage();
-        if (adresseSuivi_(message.getTo()) !== d.contact || message.getCc() ||
-            message.getBcc() || /[,;]/.test(message.getTo())) {
-          const corrige = brouillon.update(d.contact, message.getSubject(), texte, options).getMessage();
-          if (corrige.getThread().getId() !== d.fil.getId() ||
-              /[,;]/.test(corrige.getTo()) || adresseSuivi_(corrige.getTo()) !== d.contact ||
-              corrige.getCc() || corrige.getBcc()) {
-            throw new Error('Destinataire ou conversation incorrects.');
-          }
-        }
-      } catch (erreur) {
-        // Seul le brouillon que cette action vient de créer est concerné.
-        brouillon.deleteDraft();
-        throw new Error('Impossible de préparer une réponse à ce seul contact dans le bon fil. Ouvre le fil dans Gmail.');
-      }
-    } else {
-      d.dernier.createDraftReply(texte, options);
-    }
+    if (d.sortant) creerReponseSortante_(d, texte, options);
+    else d.dernier.createDraftReply(texte, options);
     return {filId:d.fil.getId(), message:'Brouillon préparé. Relis-le dans Gmail.'};
   } finally { verrou.releaseLock(); }
+}
+
+// Le dernier envoi peut venir de Jean : adresser explicitement la réponse au prospect.
+function creerReponseSortante_(d, texte, options) {
+  const precedent = d.fil.getMessages().reverse().find(m =>
+    !m.isDraft() && !m.isInTrash() && adresseSuivi_(m.getReplyTo() || m.getFrom()) === d.contact
+    && !/[,;]/.test(m.getReplyTo() || m.getFrom()));
+  if (precedent) return precedent.createDraftReply(texte, options);
+  if (typeof Gmail === 'undefined') throw new Error('Dans Apps Script, ajoute le service Gmail API pour créer un brouillon dans un fil où le client n’a encore jamais répondu.');
+  const parent = String(d.dernier.getHeader('Message-ID') || '').trim();
+  if (!/^<[^<>\s]+>$/.test(parent)) throw new Error('Le dernier message ne contient pas de référence de réponse exploitable.');
+  const sujet = d.dernier.getSubject().replace(/[\r\n]+/g, ' ');
+  const mots = Array.from(sujet).join('').match(/.{1,12}/gu) || [];
+  const enc = valeur => Utilities.base64Encode(valeur, Utilities.Charset.UTF_8);
+  const refs = (d.dernier.getHeader('References') || '').match(/<[^<>\s]+>/g) || [];
+  const limite = 'cds_' + Utilities.getUuid();
+  const lignes = ['To: ' + d.contact, 'Subject: ' + mots.map(m => '=?UTF-8?B?' + enc(m) + '?=').join('\r\n '),
+    'In-Reply-To: ' + parent, 'References: ' + refs.concat(parent).join('\r\n '), 'MIME-Version: 1.0',
+    'Content-Type: multipart/mixed; boundary="' + limite + '"', '', '--' + limite,
+    'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
+    (enc(texte).match(/.{1,76}/g) || []).join('\r\n')];
+  for (const pdf of options.attachments || []) {
+    const nom = encodeURIComponent(pdf.getName() || 'devis.pdf').replace(/'/g, '%27');
+    lignes.push('--' + limite, 'Content-Type: application/pdf', "Content-Disposition: attachment; filename*=UTF-8''" + nom,
+      'Content-Transfer-Encoding: base64', '', Utilities.base64Encode(pdf.getBytes()).match(/.{1,76}/g).join('\r\n'));
+  }
+  lignes.push('--' + limite + '--', '');
+  return Gmail.Users.Drafts.create({message:{threadId:d.fil.getId(),
+    raw:Utilities.base64EncodeWebSafe(lignes.join('\r\n'), Utilities.Charset.UTF_8)}}, 'me');
 }
 
 const PAGE_SUIVI_ = `<!doctype html><html lang="fr"><head><base target="_blank"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
