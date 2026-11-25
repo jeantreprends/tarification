@@ -93,8 +93,28 @@ function preparerSuivi(p) {
       if (!autorise || f.isTrashed() || f.getMimeType() !== MimeType.PDF || f.getLastUpdated().getTime() !== p.version) throw new Error('Le PDF a changé. Recharge la liste et vérifie-le à nouveau.');
       options.attachments = [f.getBlob()];
     }
-    if (d.sortant) d.dernier.createDraftReplyAll(p.texte.trim(), options);
-    else d.dernier.createDraftReply(p.texte.trim(), options);
+    const texte = p.texte.trim();
+    if (d.sortant) {
+      const brouillon = d.dernier.createDraftReplyAll(texte, options);
+      try {
+        const message = brouillon.getMessage();
+        if (adresseSuivi_(message.getTo()) !== d.contact || message.getCc() ||
+            message.getBcc() || /[,;]/.test(message.getTo())) {
+          const corrige = brouillon.update(d.contact, message.getSubject(), texte, options).getMessage();
+          if (corrige.getThread().getId() !== d.fil.getId() ||
+              /[,;]/.test(corrige.getTo()) || adresseSuivi_(corrige.getTo()) !== d.contact ||
+              corrige.getCc() || corrige.getBcc()) {
+            throw new Error('Destinataire ou conversation incorrects.');
+          }
+        }
+      } catch (erreur) {
+        // Seul le brouillon que cette action vient de créer est concerné.
+        brouillon.deleteDraft();
+        throw new Error('Impossible de préparer une réponse à ce seul contact dans le bon fil. Ouvre le fil dans Gmail.');
+      }
+    } else {
+      d.dernier.createDraftReply(texte, options);
+    }
     return {url:d.fil.getPermalink(), message:'Brouillon préparé. Relis-le dans Gmail.'};
   } finally { verrou.releaseLock(); }
 }
