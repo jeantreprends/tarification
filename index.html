@@ -3,95 +3,167 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tarification & marge — Compact</title>
+<title>Tarification · Corsaires du Swing</title>
 <style>
-:root{
-  --bg:#f3f6f7;--card:#fff;--text:#171717;--muted:#6b6b6b;--line:#e0e5e7;
-  --accent:#315d76;--accent-soft:#edf4f7;--good:#176b45;--bad:#a53b3b;
-  --input-bg:#fff;--input-border:#d8d8d4;--hero-bg:#243f4f;--hero-muted:#d6e3e9;
-  --button-border:#cedce3;--button-active:#e2edf2;--shadow:0 2px 10px rgba(0,0,0,.025);
+:root {
+  color-scheme: light;
+  --background: #edf3f6;
+  --surface: #fff;
+  --ink: #12313f;
+  --muted: #476371;
+  --accent: #005a79;
+  --soft: #e0f3fa;
+  --line: #d7e3e8;
+  --gold: #f5bc3e;
+  --good: #146347;
+  --bad: #a22d38;
+  font-family: "Nunito", system-ui, sans-serif;
+  font-size: 16px;
 }
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;transition:background .2s,color .2s}
-button,input,select{font:inherit}
-.wrap{max-width:980px;margin:0 auto;padding:16px 16px 32px}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.top-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
-h1{font-size:25px;line-height:1.1;margin:0;letter-spacing:-.03em}
-.top-btn{height:38px;border:1px solid var(--button-border);border-radius:999px;background:var(--card);color:var(--text);padding:0 12px;font-size:12px;font-weight:750;display:flex;align-items:center;gap:7px;box-shadow:var(--shadow);cursor:pointer;touch-action:manipulation}
-.top-btn.active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
-.account-dialog{width:min(440px,calc(100% - 28px));margin:auto;padding:20px;color:var(--text)}
-.account-dialog::backdrop{background:rgba(15,30,40,.44)}
-.account-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
-.account-heading h2{margin:0}
-.account-dialog form{margin:0}
-.account-dialog input{margin-bottom:8px}
-.account-dialog .account-actions{margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.account-dialog .account-link{border:0;background:transparent;color:var(--accent);font-size:12px;cursor:pointer;padding:8px 0}
-.account-dialog button:disabled{opacity:.6;cursor:wait}
-.account-dialog #accountUserEmail{overflow-wrap:anywhere;margin:0}
-.layout{display:grid;grid-template-columns:1.08fr .92fr;gap:12px;align-items:start}
-.stack{display:grid;gap:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
-h2{font-size:14px;color:var(--accent);margin:0 0 12px}
-.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
-.field{min-width:0}.field.full{grid-column:1/-1}
-label{display:block;font-size:11px;font-weight:700;margin:0 0 5px;color:var(--text)}
-label a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
-input,select{width:100%;height:40px;border:1px solid var(--input-border);border-radius:9px;background:var(--input-bg);color:var(--text);padding:0 11px;outline:none}
-input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49,93,118,.11)}
-.currency-input{position:relative}.currency-input input{padding-right:34px}.currency-symbol{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:800;color:var(--accent);pointer-events:none}
-.custom-formula{display:none;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--accent-soft)}
-.custom-formula.visible{display:block}
-.musician-control{display:grid;grid-template-columns:44px 1fr 44px;gap:7px}.musician-control input{text-align:center;font-weight:800}
-.step-btn{height:40px;border:1px solid var(--button-border);border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:22px;font-weight:800;cursor:pointer;touch-action:manipulation}
-.help{font-size:10px;color:var(--muted);margin-top:4px}
-.action-row{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px}
-.billing-status{flex:1 1 100%;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
-.billing-status:empty{display:none}
-.save-btn.update-btn{background:var(--accent-soft);color:var(--accent);border:1px solid var(--button-border)}
-.save-btn{height:40px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;font-weight:800;padding:0 15px;cursor:pointer}
-.hero{background:var(--hero-bg);color:#fff;border-radius:12px;padding:14px 15px;margin-bottom:10px}.hero span{font-size:11px;color:var(--hero-muted)}.hero strong{display:block;font-size:30px;line-height:1.05;margin-top:3px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.result-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
-.result-item{padding:10px 0;border-bottom:1px solid var(--line);min-width:0}.result-item:nth-last-child(-n+2){border-bottom:0}.result-item span{display:block;font-size:10px;color:var(--muted);margin-bottom:2px}.result-item strong{display:block;font-size:18px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.good{color:var(--good)}.bad{color:var(--bad)}
-.real-grid{display:grid;grid-template-columns:1.15fr .85fr .7fr;gap:16px;align-items:end}.real-grid .result-item{border:0;padding:0}.real-grid .result-item strong{font-size:20px}
-.table-card{display:none;grid-column:1/-1;padding:0;overflow:hidden}
-.table-card.open{display:block}
-.table-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line)}
-.table-heading h2{margin:0}
-.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.summary-table{border-collapse:collapse;min-width:1140px;width:100%;font-size:11px}
-.summary-table th,.summary-table td{padding:11px 12px;text-align:left;border-right:1px solid var(--line);white-space:nowrap}
-.summary-table th:last-child,.summary-table td:last-child{border-right:0}
-.summary-table th{color:var(--muted);background:var(--accent-soft);font-size:10px;font-weight:750;border-bottom:1px solid var(--line)}
-.summary-table td{font-weight:800;font-variant-numeric:tabular-nums}
-.quote-card{grid-column:1/-1}
-.quote-card summary{font-size:14px;font-weight:800;color:var(--accent);cursor:pointer}
-.quote-card form{margin-top:14px}
-.quote-card textarea{width:100%;min-height:70px;resize:vertical;padding:9px 11px;font:inherit;border:1px solid var(--input-border);border-radius:9px;background:var(--input-bg);color:var(--text)}
-.quote-card textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.quote-siret{display:flex;gap:8px;align-items:center}
-.quote-siret input{min-width:0}
-.quote-siret button{flex-shrink:0}
-.quote-card button:disabled{opacity:.65;cursor:wait}
-.invoice-fields{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
-.invoice-fields legend{font-size:12px;font-weight:800;color:var(--accent);padding:0 6px}
-.invoice-fields fieldset{margin:0;padding:0;border:0;min-width:0}
-.history-card{padding:0;overflow:hidden}.history-toggle{width:100%;border:0;background:transparent;color:var(--text);padding:13px 16px;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;cursor:pointer}.history-toggle span:last-child{font-size:11px;color:var(--muted);font-weight:650}.history-body{display:none;border-top:1px solid var(--line);padding:0 16px 12px}.history-card.open .history-body{display:block}.history-empty{padding:14px 0 2px;color:var(--muted);font-size:12px}.history-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.history-item:last-child{border-bottom:0}.history-name{display:block;font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-meta{font-size:10px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 9px;margin-top:3px}.history-total{color:var(--text);font-weight:750}.history-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.history-btn{height:32px;border:1px solid var(--button-border);border-radius:8px;background:var(--accent-soft);color:var(--accent);padding:0 8px;font-size:10px;font-weight:750;cursor:pointer}.history-btn.danger{background:transparent;color:var(--bad);border-color:var(--line)}
-@media(max-width:760px){
-  .wrap{padding:12px 10px 24px}.topbar{margin-bottom:9px;align-items:flex-start}h1{font-size:22px}.top-actions{gap:5px}.top-btn{height:36px;padding:0 10px;font-size:11px}
-  .layout{grid-template-columns:1fr;gap:9px}.stack{gap:9px}.card{border-radius:12px;padding:13px}h2{margin-bottom:10px}
-  .form-grid{gap:8px}.field.full{grid-column:1/-1}input,select{height:39px;font-size:13px}.musician-control{grid-template-columns:48px 1fr 48px}.step-btn{height:44px;font-size:24px}.musician-control input{height:44px}
-  .action-row{margin-top:9px}.save-btn{height:42px;width:100%}.hero{padding:13px 14px;margin-bottom:7px}.hero strong{font-size:28px}
-  .result-grid{column-gap:14px}.result-item{padding:8px 0}.result-item strong{font-size:16px}.real-grid{grid-template-columns:1.2fr 1fr 1fr;gap:10px}.real-grid label{font-size:10px}.real-grid .result-item strong{font-size:17px}.real-grid .result-item span{font-size:9px}
-  .history-item{grid-template-columns:1fr;gap:7px}.history-actions{justify-content:flex-start}.history-btn{height:34px}
-  .summary-table{font-size:10px}.summary-table th,.summary-table td{padding:10px}
+@font-face {
+  font-family: Nunito;
+  src: url("vendor/Nunito-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
 }
-@media(max-width:500px){.topbar{display:block}.top-actions{margin-top:9px;justify-content:flex-start}}
-@media(max-width:390px){.real-grid{grid-template-columns:1fr 1fr}.real-input{grid-column:1/-1}.result-grid{column-gap:10px}.result-item strong{font-size:15px}}
+@font-face {
+  font-family: Nunito;
+  src: url("vendor/Nunito-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Nunito;
+  src: url("vendor/Nunito-Black.ttf") format("truetype");
+  font-weight: 900;
+  font-display: swap;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--background); color: var(--ink); }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .58; cursor: wait; }
+a { color: var(--accent); text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid #00779e; outline-offset: 3px; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+h1, h2, h3 { line-height: 1.14; font-weight: 900; }
+h1 { font-size: 1.45rem; letter-spacing: -.02em; }
+h2 { font-size: 1.65rem; letter-spacing: -.025em; }
+h3 { font-size: 1.08rem; }
+.shell { max-width: 75rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
+.masthead { background: var(--surface); border-bottom: 1px solid var(--line); }
+.masthead-inner { display: flex; align-items: center; gap: 1rem; padding-block: 1rem; }
+.brand-logo { width: 3.15rem; height: 2.6rem; object-fit: contain; flex: none; }
+.account-trigger { margin-left: auto; }
+.account-trigger.active { background: var(--soft); }
+.account-heading { display: flex; justify-content: space-between; align-items: center; gap: .7rem; margin-bottom: 1rem; }
+.account-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .85rem; }
+.account-link { background: none; border: 0; color: var(--accent); }
+#accountUserEmail { overflow-wrap: anywhere; }
+#accountStatus.bad { color: var(--bad); }
+.tabs { display: flex; gap: .35rem; padding-top: .75rem; }
+.tab { appearance: none; color: var(--muted); background: transparent; border: 0; border-bottom: 3px solid transparent; padding: .75rem .82rem; font-size: .94rem; font-weight: 700; }
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.tab[aria-selected="true"]:focus-visible { outline-offset: -4px; }
+.tab-count { font-weight: 700; color: var(--muted); margin-left: .22rem; font-size: .78rem; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); column-gap: 1.3rem; align-items: start; padding-block: 1.6rem 3rem; }
+.panel { display: grid; gap: 1rem; min-width: 0; }
+.card { background: var(--surface); padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid var(--line); border-radius: 1rem; }
+.panel-title { padding-bottom: .4rem; }
+.section-label { font-size: .9rem; font-weight: 900; }
+.card > h3 { margin-bottom: .95rem; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1rem; }
+.calculation-fields { gap: 1rem; }
+.field { min-width: 0; }
+.full { grid-column: 1 / -1; }
+.field label { display: block; font-weight: 700; font-size: .9rem; margin-bottom: .33rem; }
+input, textarea, select { width: 100%; min-width: 0; min-height: 2.8rem; padding: .55rem .68rem; color: var(--ink); background-color: var(--surface); border: 1px solid #b5cad4; border-radius: .55rem; }
+textarea { display: block; resize: vertical; }
+select { appearance: none; padding-right: 2.05rem; background-image: linear-gradient(45deg,transparent 49%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 49%,transparent 50%); background-position: calc(100% - 16px) 50%,calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+.currency-input { position: relative; }
+.currency-input input { padding-right: 2.1rem; }
+.currency-symbol { position: absolute; right: .75rem; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.custom-formula { display: none; margin-top: .8rem; }
+.custom-formula.visible { display: block; }
+.musician-control { display: grid; grid-template-columns: 2.8rem 1fr 2.8rem; gap: .3rem; }
+.musician-control input { text-align: center; appearance: textfield; }
+.musician-control input::-webkit-inner-spin-button { appearance: none; }
+.step-btn { color: var(--accent); background: var(--soft); border: 1px solid #b5cad4; border-radius: .55rem; font-weight: 900; font-size: 1.22rem; }
+details.card { padding-block: 0; }
+details > summary { cursor: pointer; font-weight: 900; }
+details.card > summary { padding-block: 1.03rem; }
+details.card > .form-grid, details.card > .real-grid { padding-bottom: 1.2rem; }
+.detail-summary { display: flex; align-items: center; justify-content: space-between; gap: .65rem; list-style: none; }
+.detail-summary::-webkit-details-marker { display: none; }
+.detail-summary::before { content: ""; width: .48rem; height: .48rem; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(-45deg); margin: 0 .14rem 0 .13rem; flex: none; }
+details[open] > .detail-summary::before { transform: rotate(45deg); }
+.detail-summary .summary-label { margin-right: auto; }
+.detail-summary .summary-amount { color: var(--accent); font-variant-numeric: tabular-nums; }
+.aside { position: sticky; top: 1.2rem; padding-top: 2.3rem; }
+.aside .card { padding: .7rem; }
+.hero { border-radius: .68rem; background: var(--ink); color: #fff; padding: 1.15rem 1.25rem 1.3rem; }
+.hero span { display: block; font-size: .88rem; color: var(--soft); }
+.hero strong { display: block; font-weight: 900; font-size: clamp(2rem, 5vw, 2.7rem); line-height: 1.13; margin-top: .2rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hero-mark { display: block; width: 2.8rem; height: 3px; border-radius: 10px; background: var(--gold); margin-top: .85rem; }
+.breakdown { padding: .7rem .58rem 0; }
+.breakdown > div, .real-result { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; padding: .4rem 0; }
+.breakdown dt, .real-result span { color: var(--muted); font-size: .9rem; }
+.breakdown dd, .real-result strong { font-weight: 700; white-space: nowrap; }
+.breakdown .margin-line { margin-top: .4rem; padding-top: .68rem; border-top: 1px solid var(--line); }
+.breakdown small { display: block; text-align: right; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.button, .save-btn, .history-btn { display: inline-flex; justify-content: center; align-items: center; min-height: 2.65rem; border: 1px solid var(--line); border-radius: .6rem; color: var(--accent); background: var(--surface); padding: .55rem .8rem; font-weight: 700; text-decoration: none; }
+.button.primary, .save-btn { background: var(--accent); color: #fff; border-color: var(--accent); }
+.button.secondary, .save-btn.update-btn, .history-btn { background: var(--soft); border-color: #b9d2dc; color: var(--accent); }
+.button:hover, .save-btn:hover, .history-btn:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.sidebar-actions { display: grid; gap: .5rem; padding: .65rem .58rem .54rem; }
+.sidebar-actions .save-btn { background: var(--surface); border-color: #abc3ce; color: var(--accent); }
+.sidebar-actions .save-btn.update-btn { background: var(--soft); }
+.billing-status, .help { color: var(--muted); font-size: .82rem; }
+.help { margin-top: .25rem; }
+.billing-status:empty, .help:empty { display: none; }
+.real-grid { display: grid; gap: .65rem; }
+.real-result { padding: .25rem 0; }
+.real-result strong { font-variant-numeric: tabular-nums; }
+.quote-form { display: grid; gap: 1rem; }
+.quote-siret { display: flex; align-items: stretch; gap: .5rem; }
+.quote-siret button { flex: none; }
+.quote-more { grid-column: 1 / -1; border-top: 1px solid var(--line); margin-top: .2rem; padding-top: .85rem; }
+.quote-more > .form-grid { margin-top: .83rem; }
+.action-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.action-row .billing-status { flex-basis: 100%; }
+.invoice-fields { min-inline-size: 0; margin: 0; }
+.invoice-fields legend { padding-inline: .35rem; font-weight: 900; }
+.invoice-fields .action-row { margin-top: 1rem; }
+.history-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.history-search { max-width: 25rem; }
+.history-item { display: grid; grid-template-columns: 1fr auto; gap: .65rem; border-top: 1px solid var(--line); padding: .82rem 0; align-items: center; overflow-wrap: anywhere; }
+.history-item:last-child { padding-bottom: 0; }
+.history-meta { display: flex; flex-wrap: wrap; gap: .28rem .8rem; color: var(--muted); font-size: .82rem; }
+.history-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.history-btn { min-height: 2.25rem; font-size: .84rem; }
+.history-btn.danger { background: var(--surface); color: var(--bad); border-color: var(--line); }
+.history-empty { color: var(--muted); padding-block: 1.2rem; }
+dialog { width: min(28rem, calc(100% - 2rem)); }
+dialog::backdrop { background: #142d3d70; }
+dialog form { display: grid; gap: 1rem; }
+@media (max-width: 770px) {
+  .layout { grid-template-columns: minmax(0, 1fr); row-gap: 1rem; padding-top: 1rem; }
+  .aside { position: static; padding-top: 0; }
+  .aside .card { padding: .65rem; }
+}
+@media (max-width: 480px) {
+  .masthead-inner { gap: .55rem; }
+  .brand-logo { width: 2.6rem; }
+  h1 { font-size: 1.18rem; }
+  .tabs { gap: .15rem; }
+  .tab { padding-inline: .5rem; }
+  .musician-control { grid-template-columns: 2.2rem 1fr 2.2rem; }
+  .history-item { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
-<script defer src="vendor/pdf-lib.min.js"></script>
 <script defer src="devis.js?v=comptes"></script>
 <script defer crossorigin="anonymous" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
 <script defer src="account-config.js"></script>
@@ -99,15 +171,14 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49
 <script defer src="account.js?v=lien-email"></script>
 </head>
 <body>
-<div class="wrap">
-  <div class="topbar">
-    <h1>Tarification & marge</h1>
-    <div class="top-actions">
-      <button id="tableToggle" class="top-btn" type="button" onclick="toggleTable()" aria-pressed="false">Voir en tableau</button>
-      <button id="accountBtn" class="top-btn" type="button" aria-haspopup="dialog">Connexion</button>
-    </div>
+<header class="masthead">
+  <div class="shell masthead-inner">
+    <img class="brand-logo" src="logo-devis-transparent.png" width="50" height="41" alt="Les Corsaires du Swing">
+    <h1>Tarification</h1>
+    <button class="button account-trigger" id="accountBtn" type="button" aria-haspopup="dialog">Connexion</button>
   </div>
-
+</header>
+<main class="shell">
   <dialog id="accountDialog" class="card account-dialog" aria-labelledby="accountTitle">
     <div class="account-heading">
       <h2 id="accountTitle">Mon compte</h2>
@@ -136,11 +207,17 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49
     </div>
     <p id="accountStatus" class="billing-status" role="status"></p>
   </dialog>
-
+  <div class="tabs" role="tablist" aria-label="Parcours de tarification">
+    <button class="tab" id="tabCalcul" type="button" role="tab" aria-controls="panelCalcul" aria-selected="true">Calcul</button>
+    <button class="tab" id="tabDevis" type="button" role="tab" aria-controls="panelDevis" aria-selected="false" tabindex="-1">Devis et facture</button>
+    <button class="tab" id="tabHistorique" type="button" role="tab" aria-controls="panelHistorique" aria-selected="false" tabindex="-1">Historique <span class="tab-count" id="historyTabCount"></span></button>
+  </div>
   <div class="layout">
-    <section class="card">
-      <h2>Paramètres de la presta</h2>
-      <div class="form-grid">
+    <section class="panel" id="panelCalcul" role="tabpanel" aria-labelledby="tabCalcul">
+      <h2 class="panel-title">Calcul de prestation</h2>
+      <section class="card">
+        <h3>Prestation</h3>
+        <div class="form-grid calculation-fields">
         <div class="field full">
           <label for="formula">Formule choisie</label>
           <select id="formula" onchange="formulaChanged()" oninput="formulaChanged()">
@@ -168,8 +245,13 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49
           <div class="currency-input"><input id="feePerMusician" type="number" min="0" step="0.01" value="150" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
         </div>
 
+        </div>
+      </section>
+      <details class="card" id="expenseFields">
+        <summary class="detail-summary"><span class="summary-label">Frais de déplacement et autres frais</span><span class="summary-amount" id="expenseSummary">0,00 €</span></summary>
+        <div class="form-grid">
         <div class="field">
-          <label for="cost4">Essence + péages (<a href="https://futeroute.fr/" target="_blank" rel="noopener noreferrer">calculer</a>)</label>
+          <label for="cost4">Essence + péages (<a href="https://futeroute.fr/" target="_blank" rel="noopener noreferrer">estimer</a>)</label>
           <div class="currency-input"><input id="cost4" type="number" min="0" step="0.01" value="0" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
         </div>
         <div class="field">
@@ -181,85 +263,35 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49
           <div class="currency-input"><input id="cost6" type="number" min="0" step="0.01" value="0" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
         </div>
         <div class="field">
-          <label for="cost7">Autres coûts</label>
+          <label for="cost7">Autres frais</label>
           <div class="currency-input"><input id="cost7" type="number" min="0" step="0.01" value="0" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
         </div>
-      </div>
-      <div class="action-row">
-        <div id="billingStatus" class="billing-status" role="status"></div>
-        <button id="saveBillingBtn" class="save-btn" type="button" onclick="saveBilling()">Enregistrer</button>
-        <button id="updateBillingBtn" class="save-btn update-btn" type="button" onclick="updateBilling()" hidden>Mettre à jour</button>
-      </div>
-    </section>
-
-    <div class="stack">
-      <section class="card">
-        <h2>Résultats</h2>
-        <div class="hero"><span>Total à facturer</span><strong id="invoice">1 200,00 €</strong></div>
-        <div class="result-grid">
-          <div class="result-item"><span>Tarif net</span><strong id="net">1 200,00 €</strong></div>
-          <div class="result-item"><span>Frais réels</span><strong id="costs">0,00 €</strong></div>
-          <div class="result-item"><span>Cachets</span><strong id="fees">600,00 €</strong></div>
-          <div class="result-item"><span>Marge visée €</span><strong id="margin">600,00 €</strong></div>
-          <div class="result-item"><span>Marge visée %</span><strong id="marginPct">50,00 %</strong></div>
         </div>
-      </section>
-
-      <section class="card">
-        <h2>Marge réelle</h2>
+      </details>
+      <details class="card" id="actualFields">
+        <summary class="detail-summary"><span class="summary-label">Suivre la marge réelle</span></summary>
         <div class="real-grid">
-          <div class="real-input">
-            <label for="actual">Tarif réellement facturé</label>
-            <div class="currency-input"><input id="actual" type="number" min="0" step="10" value="0" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
+          <div class="field">
+            <label for="actual">Montant réellement facturé</label>
+            <div class="currency-input"><input id="actual" type="number" min="0" step="0.01" value="0" inputmode="decimal" oninput="calculate()"><span class="currency-symbol">€</span></div>
           </div>
-          <div class="result-item"><span>Marge réelle €</span><strong id="realMargin">-600,00 €</strong></div>
-          <div class="result-item"><span>Marge réelle %</span><strong id="realMarginPct">0,00 %</strong></div>
+          <div class="real-result"><span>Marge réelle</span><strong id="realMargin"></strong></div>
+          <div class="real-result"><span>Taux de marge réelle</span><strong id="realMarginPct"></strong></div>
         </div>
-      </section>
-    </div>
-
-    <section id="tableCard" class="card table-card">
-      <div class="table-heading"><h2>Vue tableau</h2></div>
-      <div class="table-scroll">
-        <table class="summary-table">
-          <thead><tr>
-            <th>Formule choisie</th>
-            <th>Nombre de musiciens</th>
-            <th>Cachet par musicien</th>
-            <th>Essence + péages</th>
-            <th>Location van</th>
-            <th>Trains</th>
-            <th>Autres coûts</th>
-            <th>Tarif net</th>
-            <th>Tarif réellement facturé</th>
-            <th>Marge réelle €</th>
-            <th>Marge réelle %</th>
-          </tr></thead>
-          <tbody><tr>
-            <td id="tableFormula">—</td>
-            <td id="tableMusicians">—</td>
-            <td id="tableFeePerMusician">—</td>
-            <td id="tableCost4">—</td>
-            <td id="tableCost5">—</td>
-            <td id="tableCost6">—</td>
-            <td id="tableCost7">—</td>
-            <td id="tableNet">—</td>
-            <td id="tableActual">—</td>
-            <td id="tableRealMargin">—</td>
-            <td id="tableRealMarginPct">—</td>
-          </tr></tbody>
-        </table>
-      </div>
+      </details>
     </section>
 
-    <details class="card quote-card">
-      <summary>Devis PDF</summary>
-      <form id="quoteForm">
-        <div class="form-grid">
+    <section class="panel" id="panelDevis" role="tabpanel" aria-labelledby="tabDevis" hidden>
+      <h2 class="panel-title">Devis et facture</h2>
+      <form id="quoteForm" class="quote-form">
+        <section class="card quote-card">
+          <h3>Client et événement</h3>
+          <div class="form-grid">
+
           <div class="field full">
-            <label for="quoteSiret">SIRET du client (facultatif)</label>
+            <label for="quoteSiret">Chercher le client par SIRET (facultatif)</label>
             <div class="quote-siret">
-              <input id="quoteSiret" inputmode="numeric" maxlength="24" autocomplete="off" aria-describedby="quoteSiretStatus">
+              <input id="quoteSiret" placeholder="Ex. 123 456 789 00012" inputmode="numeric" maxlength="24" autocomplete="off" aria-describedby="quoteSiretStatus">
               <button id="quoteSiretLookup" class="history-btn" type="button">Rechercher</button>
             </div>
             <div id="quoteSiretStatus" class="help" role="status"></div>
@@ -271,13 +303,16 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49
           <div class="field"><label for="quoteEventDate">Date de l’événement</label><input id="quoteEventDate" type="date" required></div>
           <div class="field"><label for="quoteLocation">Lieu de l’événement</label><input id="quoteLocation" maxlength="120"></div>
           <div class="field"><label for="quoteDate">Date du devis</label><input id="quoteDate" type="date" required></div>
-          <div class="field full"><label for="quoteDescription">Détails de la prestation (durée, format…)</label><textarea id="quoteDescription" rows="2" maxlength="350"></textarea></div>
+          <div class="field full"><label for="quoteDescription">Détails de la prestation</label><textarea id="quoteDescription" rows="2" maxlength="350"></textarea></div>
           <div id="quoteOtherField" class="field full" hidden>
             <label for="quoteOther">Libellé des autres frais</label>
             <input id="quoteOther" maxlength="100" placeholder="Autres frais">
             <label for="quoteOtherDetails" style="margin-top:8px">Détail des autres frais</label>
             <input id="quoteOtherDetails" maxlength="220" placeholder="Ex. Location d’un ampli et de deux micros">
           </div>
+          <details class="quote-more">
+            <summary>TVA et coordonnées de paiement</summary>
+            <div class="form-grid">
           <div class="field full">
             <label for="quoteTaxNote">Mention de franchise ou d’exonération de TVA</label>
             <input id="quoteTaxNote" maxlength="180" aria-describedby="quoteTaxHelp">
@@ -288,13 +323,17 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49
             <input id="quoteIban" maxlength="45" spellcheck="false" autocomplete="off" aria-describedby="quoteIbanHelp">
             <div id="quoteIbanHelp" class="help">Conservé dans ce navigateur avec tes calculs enregistrés.</div>
           </div>
+            </div>
+          </details>
         </div>
-        <div class="action-row">
+
+        </section>
+        <div class="action-row quote-actions">
           <div id="quoteStatus" class="billing-status" role="status"></div>
           <button id="quoteDownload" class="save-btn" type="submit">Télécharger le devis PDF</button>
           <button id="invoiceToggle" class="save-btn update-btn" type="button" aria-expanded="false" aria-controls="invoicePanel">Transformer en facture</button>
         </div>
-        <fieldset id="invoicePanel" class="invoice-fields" hidden>
+        <fieldset id="invoicePanel" class="card invoice-fields" hidden>
           <legend>Facture de solde</legend>
           <div class="form-grid">
             <div class="field"><label for="invoiceNumber">Numéro de facture</label><input id="invoiceNumber" maxlength="45" aria-describedby="invoiceNumberHelp"><div id="invoiceNumberHelp" class="help">Utilise le prochain numéro de ta séquence de factures.</div></div>
@@ -310,18 +349,57 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(49
             <button id="invoiceDownload" class="save-btn" type="button">Télécharger la facture PDF</button>
           </div>
         </fieldset>
+      
       </form>
-    </details>
-
-    <section id="historyCard" class="card history-card" style="grid-column:1/-1">
-      <button class="history-toggle" type="button" onclick="toggleHistory()"><span>Historique</span><span id="historyCount"></span></button>
-      <div class="history-body">
-        <div id="historyEmpty" class="history-empty">Aucune facturation enregistrée.</div>
-        <div id="historyList"></div>
-      </div>
     </section>
+
+    <section class="panel" id="panelHistorique" role="tabpanel" aria-labelledby="tabHistorique" hidden>
+      <h2 class="panel-title">Historique</h2>
+      <section class="card">
+        <div class="history-head">
+          <div class="field history-search">
+            <label for="historySearch">Rechercher un calcul</label>
+            <input id="historySearch" type="search" placeholder="Nom, client ou événement">
+          </div>
+          <button class="button secondary" id="newBillingBtn" type="button">Nouveau calcul</button>
+        </div>
+        <p id="historyEmpty" class="history-empty">Aucun calcul enregistré.</p>
+        <div id="historyList"></div>
+      </section>
+    </section>
+
+    <aside class="aside" id="estimatePanel" aria-label="Récapitulatif du tarif">
+      <section class="card">
+        <div class="hero">
+          <span>Total à facturer</span><strong id="invoice">1 200,00 €</strong>
+          <i class="hero-mark" aria-hidden="true"></i>
+        </div>
+        <dl class="breakdown">
+          <div><dt>Prestation</dt><dd id="net">1 200,00 €</dd></div>
+          <div><dt>Frais</dt><dd id="costs">0,00 €</dd></div>
+          <div><dt>Cachets</dt><dd id="fees">600,00 €</dd></div>
+          <div class="margin-line"><dt>Marge estimée</dt><dd><strong id="margin">600,00 €</strong><small id="marginPct">50,00 %</small></dd></div>
+        </dl>
+        <div class="sidebar-actions">
+          <button class="button primary" type="button" id="goToQuoteBtn">Préparer le devis</button>
+          <button id="updateBillingBtn" class="save-btn update-btn" type="button" onclick="updateBilling()" hidden>Mettre à jour</button>
+          <button id="saveBillingBtn" class="save-btn" type="button" onclick="saveBilling()">Enregistrer le calcul</button>
+          <p id="billingStatus" class="billing-status" role="status"></p>
+        </div>
+      </section>
+    </aside>
   </div>
-</div>
+  <dialog class="card" id="saveDialog" aria-labelledby="saveTitle">
+    <form id="saveForm">
+      <h2 id="saveTitle">Enregistrer le calcul</h2>
+      <div class="field"><label for="billingName">Nom du calcul</label><input id="billingName" maxlength="100" required></div>
+      <div class="action-row">
+        <button class="save-btn" type="submit">Enregistrer</button>
+        <button class="button" type="button" id="cancelSaveBtn">Annuler</button>
+      </div>
+    </form>
+  </dialog>
+</main>
 
 <script>
 var rates={"La courte Swing":1200,"La Swing tout-terrain":1500,"La complète du Swing":1800};
@@ -341,23 +419,8 @@ function currentFeePerMusician(){
 }
 function setSignedClass(id,value){var n=byId(id);if(!n)return;n.classList.toggle('good',value>=0);n.classList.toggle('bad',value<0)}
 function formulaChanged(){var f=byId('formula'),c=byId('customFormulaField'),isCustom=f&&f.value==='Autre';if(c)c.classList.toggle('visible',isCustom);calculate()}
-function tableFormulaLabel(formula,net){return formula==='Autre'?'Autre — '+euro(net):formula}
-function updateSummaryTable(data){
-  byId('tableFormula').textContent=tableFormulaLabel(data.formula,data.net);
-  byId('tableMusicians').textContent=String(data.musicians);
-  byId('tableFeePerMusician').textContent=euro(data.feePerMusician);
-  byId('tableCost4').textContent=euro(data.cost4);
-  byId('tableCost5').textContent=euro(data.cost5);
-  byId('tableCost6').textContent=euro(data.cost6);
-  byId('tableCost7').textContent=euro(data.cost7);
-  byId('tableNet').textContent=euro(data.net);
-  byId('tableActual').textContent=euro(data.actual);
-  byId('tableRealMargin').textContent=euro(data.realMargin);
-  byId('tableRealMarginPct').textContent=percent(data.realMarginPct);
-}
-function calculate(){var f=byId('formula'),formula=f?f.value:'',net=formula==='Autre'?numberValue('customRate'):(rates[formula]||0),cost4=numberValue('cost4'),cost5=numberValue('cost5'),cost6=numberValue('cost6'),cost7=numberValue('cost7'),costs=cost4+cost5+cost6+cost7,musicians=numberValue('musicians'),feePerMusician=currentFeePerMusician(),fees=musicians*feePerMusician,invoice=net+costs,margin=invoice-costs-fees,marginPct=invoice?margin/invoice*100:0,actual=numberValue('actual'),realMargin=actual-costs-fees,realMarginPct=actual?realMargin/actual*100:0;byId('net').textContent=euro(net);byId('costs').textContent=euro(costs);byId('fees').textContent=euro(fees);byId('invoice').textContent=euro(invoice);byId('margin').textContent=euro(margin);byId('marginPct').textContent=percent(marginPct);byId('realMargin').textContent=euro(realMargin);byId('realMarginPct').textContent=percent(realMarginPct);setSignedClass('margin',margin);setSignedClass('marginPct',marginPct);setSignedClass('realMargin',realMargin);setSignedClass('realMarginPct',realMarginPct);updateSummaryTable({formula:formula,musicians:musicians,feePerMusician:feePerMusician,cost4:cost4,cost5:cost5,cost6:cost6,cost7:cost7,net:net,actual:actual,realMargin:realMargin,realMarginPct:realMarginPct})}
+function calculate(){var f=byId('formula'),formula=f?f.value:'',net=formula==='Autre'?numberValue('customRate'):(rates[formula]||0),cost4=numberValue('cost4'),cost5=numberValue('cost5'),cost6=numberValue('cost6'),cost7=numberValue('cost7'),costs=cost4+cost5+cost6+cost7,musicians=numberValue('musicians'),feePerMusician=currentFeePerMusician(),fees=musicians*feePerMusician,invoice=net+costs,margin=invoice-costs-fees,marginPct=invoice?margin/invoice*100:0,actual=numberValue('actual'),realMargin=actual-costs-fees,realMarginPct=actual?realMargin/actual*100:0;byId('net').textContent=euro(net);byId('costs').textContent=euro(costs);byId('expenseSummary').textContent=euro(costs);byId('fees').textContent=euro(fees);byId('invoice').textContent=euro(invoice);byId('margin').textContent=euro(margin);byId('marginPct').textContent=percent(marginPct);byId('realMargin').textContent=euro(realMargin);byId('realMarginPct').textContent=percent(realMarginPct);setSignedClass('margin',margin);setSignedClass('marginPct',marginPct);setSignedClass('realMargin',realMargin);setSignedClass('realMarginPct',realMarginPct)}
 function changeMusicians(delta){var i=byId('musicians');if(!i)return;var c=Math.round(numberValue('musicians'));if(c<0)c=0;i.value=Math.max(0,c+delta);calculate()}
-function toggleTable(){var card=byId('tableCard'),button=byId('tableToggle'),open=!card.classList.contains('open');card.classList.toggle('open',open);button.classList.toggle('active',open);button.setAttribute('aria-pressed',open?'true':'false');button.textContent=open?'Masquer le tableau':'Voir en tableau';if(open)calculate()}
 function currentBillingData(){return{formula:byId('formula')?byId('formula').value:'La courte Swing',customRate:numberValue('customRate'),musicians:numberValue('musicians'),feePerMusician:currentFeePerMusician(),cost4:numberValue('cost4'),cost5:numberValue('cost5'),cost6:numberValue('cost6'),cost7:numberValue('cost7'),actual:numberValue('actual')}}
 function totalFromData(d){if(!d)return 0;var net=d.formula==='Autre'?Number(d.customRate||0):(rates[d.formula]||0),costs=Number(d.cost4||0)+Number(d.cost5||0)+Number(d.cost6||0)+Number(d.cost7||0);return net+costs}
 function readHistory(key=billingStorageKey(HISTORY_KEY)){try{var p=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(p)?p:(Array.isArray(p.items)?p.items:[])}catch(e){return[]}}
@@ -375,21 +438,35 @@ function defaultBillingName(){var n=new Date();try{return'Facturation '+n.toLoca
 function setActiveBilling(item,message){
   activeBillingId=item?item.id:null;
   byId('updateBillingBtn').hidden=!item;
-  byId('saveBillingBtn').textContent=item?'Enregistrer une copie':'Enregistrer';
+  byId('saveBillingBtn').textContent=item?'Enregistrer une copie':'Enregistrer le calcul';
   byId('billingStatus').textContent=message||(item?'Calcul chargé · '+item.name:'');
 }
 function saveBilling(){
-  var name=prompt('Nom de la facturation :',defaultBillingName());
-  if(name===null)return;
-  name=name.trim();
-  if(!name){alert('Le nom ne peut pas être vide.');return}
+  const fields=readQuoteFields();
+  const input=byId('billingName');
+  const activeName=readHistory().find(item=>item.id===activeBillingId)?.name;
+  input.value=activeName ? activeName.slice(0,92)+' (copie)' : (fields.quoteEvent || fields.quoteClient || defaultBillingName());
+  byId('saveTitle').textContent=activeName?'Enregistrer une copie':'Enregistrer le calcul';
+  byId('saveDialog').showModal();
+  input.select();
+}
+function commitBilling(event){
+  event.preventDefault();
+  const input=byId('billingName');
+  const name=input.value.trim();
+  if(!name){
+    input.value='';
+    input.reportValidity();
+    return;
+  }
   var data=currentBillingData(),history=readHistory();
   var item={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:name,savedAt:new Date().toISOString(),total:totalFromData(data),data:data,quote:readQuoteFields()};
   history.unshift(item);
   if(writeHistory(history)){
     setActiveBilling(item,'Calcul enregistré · '+item.name);
     renderHistory();
-    byId('historyCard').classList.add('open');
+    byId('saveDialog').close();
+    if(typeof refreshImportAction==='function')refreshImportAction();
   }
 }
 function updateBilling(){
@@ -410,7 +487,7 @@ function updateBilling(){
     renderHistory();
   }
 }
-function loadBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item||!item.data)return;var d=item.data,f=d.formula||'La courte Swing',node=byId('formula');if(node){var exists=Array.prototype.some.call(node.options,function(o){return o.value===f});node.value=exists?f:'Autre'}byId('customRate').value=Number(d.customRate||0);byId('musicians').value=Number(d.musicians||0);byId('feePerMusician').value=d.feePerMusician??DEFAULT_FEE_PER_MUSICIAN;byId('cost4').value=Number(d.cost4||0);byId('cost5').value=Number(d.cost5||0);byId('cost6').value=Number(d.cost6||0);byId('cost7').value=Number(d.cost7||0);byId('actual').value=Number(d.actual||0);formulaChanged();loadQuoteFields(item.quote);setActiveBilling(item);window.scrollTo(0,0)}
+function loadBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item||!item.data)return;var d=item.data,f=d.formula||'La courte Swing',node=byId('formula');if(node){var exists=Array.prototype.some.call(node.options,function(o){return o.value===f});node.value=exists?f:'Autre'}byId('customRate').value=Number(d.customRate||0);byId('musicians').value=Number(d.musicians||0);byId('feePerMusician').value=d.feePerMusician??DEFAULT_FEE_PER_MUSICIAN;byId('cost4').value=Number(d.cost4||0);byId('cost5').value=Number(d.cost5||0);byId('cost6').value=Number(d.cost6||0);byId('cost7').value=Number(d.cost7||0);byId('actual').value=Number(d.actual||0);formulaChanged();loadQuoteFields(item.quote);setActiveBilling(item);byId('expenseFields').open=Boolean(d.cost4||d.cost5||d.cost6||d.cost7);byId('actualFields').open=Boolean(d.actual);showPanel(0)}
 function renameBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item)return;var name=prompt('Nouveau nom :',item.name||'Facturation');if(name===null)return;name=name.trim();if(!name){alert('Le nom ne peut pas être vide.');return}item.name=name;if(writeHistory(h)){
   if(item.id===activeBillingId)setActiveBilling(item);
   renderHistory();
@@ -421,28 +498,125 @@ function deleteBilling(id){var h=readHistory(),item=h.find(function(e){return e.
 }}
 function formatHistoryDate(v){var d=new Date(v);if(isNaN(d.getTime()))return'';try{return d.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return d.toLocaleString()}}
 function historyButton(label,className,handler){var b=document.createElement('button');b.type='button';b.className='history-btn'+(className?' '+className:'');b.textContent=label;b.addEventListener('click',handler);return b}
-function renderHistory(){var h=readHistory(),list=byId('historyList'),empty=byId('historyEmpty'),count=byId('historyCount');if(!list||!empty||!count)return;list.textContent='';empty.style.display=h.length?'none':'block';count.textContent=h.length?h.length+(h.length>1?' facturations':' facturation'):'';h.forEach(function(item){var row=document.createElement('div');row.className='history-item';var main=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('div'),date=document.createElement('span'),total=document.createElement('span');name.className='history-name';name.textContent=item.name||'Facturation';meta.className='history-meta';date.textContent=formatHistoryDate(item.savedAt);total.className='history-total';total.textContent='Total : '+euro(Number.isFinite(Number(item.total))?Number(item.total):totalFromData(item.data));meta.appendChild(date);meta.appendChild(total);main.appendChild(name);main.appendChild(meta);var actions=document.createElement('div');actions.className='history-actions';actions.appendChild(historyButton('Charger','',function(){loadBilling(item.id)}));actions.appendChild(historyButton('Renommer','',function(){renameBilling(item.id)}));actions.appendChild(historyButton('Supprimer','danger',function(){deleteBilling(item.id)}));row.appendChild(main);row.appendChild(actions);list.appendChild(row)})}
-function toggleHistory(){byId('historyCard').classList.toggle('open')}
-function activateBillingAccount(id){
-  billingAccountId=id;
+function searchText(value){
+  return String(value || '').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('fr');
+}
+function renderHistory(){
+  const all=readHistory();
+  const list=byId('historyList');
+  const empty=byId('historyEmpty');
+  const query=searchText(byId('historySearch').value.trim());
+  const items=all.filter(item => searchText([item.name,item.quote?.quoteClient,item.quote?.quoteEvent].join(' ')).includes(query));
+  byId('historyTabCount').textContent=all.length ? '· ' + all.length : '';
+  empty.hidden=Boolean(items.length);
+  empty.textContent=query ? 'Aucun résultat pour cette recherche.' : 'Aucun calcul enregistré.';
+  list.replaceChildren();
+  for(const item of items){
+    const row=document.createElement('div');
+    row.className='history-item';
+    const main=document.createElement('div');
+    const name=document.createElement('strong');
+    name.textContent=item.name || 'Calcul';
+    const meta=document.createElement('div');
+    meta.className='history-meta';
+    meta.textContent=[item.quote?.quoteClient,formatHistoryDate(item.savedAt),euro(Number(item.total ?? totalFromData(item.data)))].filter(Boolean).join(' · ');
+    main.append(name,meta);
+    const actions=document.createElement('div');
+    actions.className='history-actions';
+    actions.append(historyButton('Ouvrir','',()=>loadBilling(item.id)),historyButton('Renommer','',()=>renameBilling(item.id)),historyButton('Supprimer','danger',()=>deleteBilling(item.id)));
+    row.append(main,actions);
+    list.append(row);
+  }
+}
+const recipeTabs=['Calcul','Devis','Historique'];
+function showPanel(index, focus=false){
+  recipeTabs.forEach((name,i)=>{
+    const tab=byId('tab'+name);
+    const selected=index===i;
+    tab.setAttribute('aria-selected',String(selected));
+    tab.tabIndex=selected?0:-1;
+    byId('panel'+name).hidden=!selected;
+    if(selected&&focus)tab.focus();
+  });
+  byId('estimatePanel').hidden=index===2;
+  byId('panelHistorique').style.gridColumn='1 / -1';
+  byId('goToQuoteBtn').hidden=index!==0;
+  window.scrollTo(0,0);
+}
+function clearBillingForm(){
   byId('formula').selectedIndex=0;
   for(const field of ['customRate','musicians','feePerMusician','cost4','cost5','cost6','cost7','actual']){
-    const input=byId(field);
-    input.value=input.defaultValue;
+    byId(field).value=byId(field).defaultValue;
   }
+  byId('expenseFields').open=false;
+  byId('actualFields').open=false;
   setActiveBilling(null);
   loadQuoteFields();
   formulaChanged();
+}
+function startNewBilling(){
+  clearBillingForm();
+  showPanel(0,true);
+}
+function activateBillingAccount(id){
+  billingAccountId=id;
+  if(byId('saveDialog').open)byId('saveDialog').close();
+  clearBillingForm();
   renderHistory();
 }
 function initialize(){
   formulaChanged();
-  renderHistory();
   initializeQuote();
-  window.addEventListener('storage', event => {
+  renderHistory();
+  recipeTabs.forEach((name,index)=>{
+    const button=byId('tab'+name);
+    button.addEventListener('click',()=>showPanel(index));
+    button.addEventListener('keydown',event=>{
+      const step={ArrowLeft:-1,ArrowRight:1}[event.key];
+      if(step){
+        event.preventDefault();
+        showPanel((index+step+recipeTabs.length)%recipeTabs.length,true);
+      }
+    });
+  });
+  byId('goToQuoteBtn').addEventListener('click',()=>showPanel(1,true));
+  byId('newBillingBtn').addEventListener('click',startNewBilling);
+  byId('historySearch').addEventListener('input',renderHistory);
+  byId('saveForm').addEventListener('submit',commitBilling);
+  byId('cancelSaveBtn').addEventListener('click',()=>byId('saveDialog').close());
+
+  // Charge la bibliothèque PDF seulement au premier export.
+  const exportDocument=downloadBillingDocument;
+  let loadingPdf;
+  downloadBillingDocument=async isInvoice=>{
+    if(!window.PDFLib){
+      const button=byId(isInvoice?'invoiceDownload':'quoteDownload');
+      const status=byId(isInvoice?'invoiceStatus':'quoteStatus');
+      button.disabled=true;
+      status.textContent='Préparation du PDF…';
+      try{
+        loadingPdf ||= new Promise((resolve,reject)=>{
+          const script=document.createElement('script');
+          script.src='vendor/pdf-lib.min.js';
+          script.onload=resolve;
+          script.onerror=()=>{script.remove();reject(new Error('PDF indisponible'));};
+          document.head.append(script);
+        });
+        await loadingPdf;
+      }catch{
+        loadingPdf=undefined;
+        status.textContent='Le PDF n’a pas pu être préparé. Réessaie.';
+        return;
+      }finally{
+        button.disabled=false;
+      }
+    }
+    return exportDocument(isInvoice);
+  };
+  window.addEventListener('storage',event=>{
     if(event.key===billingStorageKey(HISTORY_KEY))renderHistory();
   });
-  if(typeof initializeAccount==='function')initializeAccount();
+  initializeAccount();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize);else initialize();
 </script>
