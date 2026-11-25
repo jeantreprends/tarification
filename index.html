@@ -71,6 +71,7 @@ h3 { font-size: 1.08rem; }
 .panel { display: grid; gap: 1rem; min-width: 0; }
 .card { background: var(--surface); padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid var(--line); border-radius: 1rem; }
 .panel-title { padding-bottom: .4rem; }
+.panel-event { margin-bottom: .15rem; color: var(--muted); font-size: .9rem; font-weight: 700; overflow-wrap: anywhere; }
 .section-label { font-size: .9rem; font-weight: 900; }
 .card > h3 { margin-bottom: .95rem; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1rem; }
@@ -223,7 +224,10 @@ dialog form { display: grid; gap: 1rem; }
   </div>
   <div class="layout">
     <section class="panel" id="panelCalcul" role="tabpanel" aria-labelledby="tabCalcul">
-      <h2 class="panel-title">Calcul de prestation</h2>
+      <div class="panel-heading">
+        <h2 class="panel-title">Calcul de prestation</h2>
+        <p class="panel-event" id="calculationEvent" hidden></p>
+      </div>
       <section class="card">
         <h3>Prestation</h3>
         <div class="form-grid calculation-fields">
@@ -291,7 +295,10 @@ dialog form { display: grid; gap: 1rem; }
     </section>
 
     <section class="panel" id="panelDevis" role="tabpanel" aria-labelledby="tabDevis" hidden>
-      <h2 class="panel-title">Devis et facture</h2>
+      <div class="panel-heading">
+        <h2 class="panel-title">Devis et facture</h2>
+        <p class="panel-event" id="documentEvent" hidden></p>
+      </div>
       <form id="quoteForm" class="quote-form">
         <section class="card quote-card">
           <h3>Client et événement</h3>
@@ -415,6 +422,7 @@ var rates={"La courte Swing":1200,"La Swing tout-terrain":1500,"La complète du 
 var HISTORY_KEY='tarification-history-v1';
 var DEFAULT_FEE_PER_MUSICIAN=150;
 var activeBillingId=null;
+var activeBillingName="";
 var billingAccountId=null;
 function billingStorageKey(key){
   return billingAccountId ? key + ':account:' + billingAccountId : key;
@@ -444,8 +452,18 @@ function writeHistory(h){
   }
 }
 function defaultBillingName(){var n=new Date();try{return'Facturation '+n.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return'Nouvelle facturation'}}
+function renderActiveEvent(){
+  const eventName=activeBillingId===null ? '' : (byId('quoteEvent').value.trim() || activeBillingName);
+  for(const id of ['calculationEvent','documentEvent']){
+    const subtitle=byId(id);
+    subtitle.textContent=eventName;
+    subtitle.hidden=!eventName;
+  }
+}
 function setActiveBilling(item,message){
   activeBillingId=item?item.id:null;
+  activeBillingName=item?.name || '';
+  renderActiveEvent();
   byId('updateBillingBtn').hidden=!item;
   byId('saveBillingBtn').textContent=item?'Enregistrer une copie':'Enregistrer le calcul';
   byId('billingStatus').textContent=message||(item?'Calcul chargé · '+item.name:'');
@@ -591,6 +609,7 @@ function initialize(){
   byId('goToQuoteBtn').addEventListener('click',()=>showPanel(1,true));
   byId('newBillingBtn').addEventListener('click',startNewBilling);
   byId('historySearch').addEventListener('input',renderHistory);
+  byId('quoteEvent').addEventListener('input',renderActiveEvent);
   byId('saveForm').addEventListener('submit',commitBilling);
   byId('cancelSaveBtn').addEventListener('click',()=>byId('saveDialog').close());
 
