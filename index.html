@@ -63,7 +63,7 @@ h3 { font-size: 1.08rem; }
 .account-link { background: none; border: 0; color: var(--accent); }
 #accountUserEmail { overflow-wrap: anywhere; }
 #accountStatus.bad { color: var(--bad); }
-.tabs { display: flex; gap: .35rem; padding-top: .75rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: .35rem; padding-top: .75rem; }
 .tab { appearance: none; color: var(--muted); background: transparent; border: 0; border-bottom: 3px solid transparent; padding: .75rem .82rem; font-size: .94rem; font-weight: 700; }
 .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 .tab[aria-selected="true"]:focus-visible { outline-offset: -4px; }
@@ -187,7 +187,7 @@ dialog form { display: grid; gap: 1rem; }
 </style>
 <script defer src="devis.js?v=drive"></script>
 <script defer src="drive-config.js"></script>
-<script defer src="drive-export.js"></script>
+<script defer src="drive-export.js?v=dossiers-cds"></script>
 <script defer crossorigin="anonymous" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
 <script defer src="account-config.js"></script>
 <script defer src="billing-sync.js"></script>
@@ -234,6 +234,7 @@ dialog form { display: grid; gap: 1rem; }
     <button class="tab" id="tabCalcul" type="button" role="tab" aria-controls="panelCalcul" aria-selected="true">Calcul</button>
     <button class="tab" id="tabDevis" type="button" role="tab" aria-controls="panelDevis" aria-selected="false" tabindex="-1">Devis et facture</button>
     <button class="tab" id="tabHistorique" type="button" role="tab" aria-controls="panelHistorique" aria-selected="false" tabindex="-1">Historique <span class="tab-count" id="historyTabCount"></span></button>
+    <button class="tab" id="tabSuivi" type="button" role="tab" aria-controls="panelSuivi" aria-selected="false" tabindex="-1">Suivi des prestations</button>
   </div>
   <div class="layout">
     <section class="panel" id="panelCalcul" role="tabpanel" aria-labelledby="tabCalcul">
@@ -368,7 +369,7 @@ dialog form { display: grid; gap: 1rem; }
             <div id="quoteDriveLabel" class="drive-actions-label">Google Drive</div>
             <div class="action-row">
               <button id="quoteDriveSave" class="save-btn update-btn" type="button">Enregistrer sur le Drive</button>
-              <button id="quoteDriveFolder" class="history-btn" type="button">Choisir le dossier Drive</button>
+              <button id="quoteDriveFolder" class="history-btn" type="button">Autoriser le dossier Drive</button>
             </div>
           </div>
           <div id="quoteStatus" class="billing-status" role="status"></div>
@@ -392,7 +393,7 @@ dialog form { display: grid; gap: 1rem; }
               <div id="invoiceDriveLabel" class="drive-actions-label">Google Drive</div>
               <div class="action-row">
                 <button id="invoiceDriveSave" class="save-btn update-btn" type="button">Enregistrer sur le Drive</button>
-                <button id="invoiceDriveFolder" class="history-btn" type="button">Choisir le dossier Drive</button>
+                <button id="invoiceDriveFolder" class="history-btn" type="button">Autoriser le dossier Drive</button>
               </div>
             </div>
             <div id="invoiceStatus" class="billing-status" role="status"></div>
@@ -415,6 +416,13 @@ dialog form { display: grid; gap: 1rem; }
         <p id="historyEmpty" class="history-empty">Aucun calcul enregistré.</p>
         <div id="historyList"></div>
       </section>
+    </section>
+
+    <section class="panel full" id="panelSuivi" role="tabpanel" aria-labelledby="tabSuivi" hidden>
+      <h2 class="panel-title">Suivi des prestations</h2>
+      <div class="card">
+        <iframe id="suiviCadre" title="Dossiers Gmail et préparation des réponses" data-url="suivi-gmail.html" style="width:100%;height:180px;border:0"></iframe>
+      </div>
     </section>
 
     <aside class="aside" id="estimatePanel" aria-label="Récapitulatif du tarif">
@@ -592,7 +600,14 @@ function renderHistory(){
     list.append(row);
   }
 }
-const recipeTabs=['Calcul','Devis','Historique'];
+const recipeTabs=['Calcul','Devis','Historique','Suivi'];
+const suiviCadre = byId('suiviCadre');
+function chargerSuivi(){ suiviCadre.src=suiviCadre.dataset.url; }
+window.addEventListener('message',event=>{
+  if(event.origin===location.origin && event.source===suiviCadre.contentWindow && event.data?.type==='cds-hauteur' && Number.isFinite(event.data.hauteur)){
+    suiviCadre.style.height=Math.min(5000,Math.max(180,event.data.hauteur+16))+'px';
+  }
+});
 function showPanel(index, focus=false){
   recipeTabs.forEach((name,i)=>{
     const tab=byId('tab'+name);
@@ -602,7 +617,8 @@ function showPanel(index, focus=false){
     byId('panel'+name).hidden=!selected;
     if(selected&&focus)tab.focus();
   });
-  byId('estimatePanel').hidden=index===2;
+  if(recipeTabs[index]==='Suivi' && !suiviCadre.hasAttribute('src'))chargerSuivi();
+  byId('estimatePanel').hidden=index>=2;
   byId('panelHistorique').style.gridColumn='1 / -1';
   byId('goToQuoteBtn').hidden=index!==0;
   window.scrollTo(0,0);
