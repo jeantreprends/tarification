@@ -1,6 +1,21 @@
 <!doctype html><html lang="fr"><head><base target="_blank"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
 *{box-sizing:border-box}body{margin:0;padding:4px 8px;max-width:800px;color:#163847;font:16px/1.5 system-ui}h1{font-size:1.7rem}label{display:block;margin:.8rem 0}select,textarea,input:not([type=checkbox]){display:block;width:100%;font:inherit;padding:6px}button{padding:9px 14px;background:#005a79;color:white;border:0;border-radius:6px;font:inherit;cursor:pointer}button:disabled{opacity:.5}a{color:#005a79}p{margin:.6rem 0}[hidden]{display:none}
 </style></head><body><button id="connecter">Connecter le suivi Gmail</button> <a href="https://script.google.com/macros/s/AKfycbx4-8lc6SNLE-hqINckACegEAifJx4iI0XcWx7w-ThGXsx0FPdYDHR0an1R4_2_dlcQ/exec" target="_blank" rel="noopener">Ouvrir le suivi dans Google</a><p id="etat" role="status"></p>
+<section id="premier" hidden>
+<h2>Premier envoi du devis</h2>
+<a id="document" rel="noopener">Vérifier le PDF</a>
+<label>E-mail du client<input id="adresse" type="email" required></label>
+<button type="button" id="chercher">Rechercher une conversation</button>
+<div id="composition" hidden>
+<label>Conversation<select id="conversation"></select></label>
+<a id="inspecter" hidden rel="noopener">Ouvrir cette conversation dans Gmail</a>
+<label>Texte du brouillon<textarea id="corps" rows="7"></textarea></label>
+<label><input id="accord" type="checkbox"> J’ai vérifié le destinataire, le montant et les frais sur le PDF.</label>
+<button type="button" id="creer">Préparer le brouillon Gmail</button>
+</div>
+<a id="resultat" hidden rel="noopener">Relire et envoyer dans Gmail</a>
+<p><a href="suivi-gmail.html" target="_self">Revenir aux relances</a></p>
+</section>
 <label id="liste" hidden>Conversation Gmail<select id="fil"><option value="">Choisir un dossier</option></select></label>
 <a id="gmail" hidden rel="noopener">Ouvrir le fil dans Gmail</a><section id="edition" hidden>
 <p>Destinataire · <strong id="contact"></strong></p>
@@ -40,7 +55,7 @@ window.addEventListener('message',event=>{
   canal=paire.port1;
   canal.onmessage=({data})=>{
     if(data.connecte){
-      clearTimeout(attente);E('connecter').textContent='Reconnecter Gmail';E('liste').hidden=false;chargerListe();return;
+      clearTimeout(attente);E('connecter').textContent='Reconnecter Gmail';if(premierMode){if(devis&&E('adresse').value)chercherFil();}else{E('liste').hidden=false;chargerListe();}return;
     }
     const demande=demandes.get(data.id);if(!demande)return;
     demandes.delete(data.id);clearTimeout(demande.delai);
@@ -106,5 +121,56 @@ function chargerListe(){run('listerSuivi').then(rows=>{const liste=E('fil');
     if(groupe.children.length)liste.append(groupe);
   }
   E('etat').textContent=rows.length?'':'Aucune conversation à suivre.';}).catch(erreur);}
+const premierMode=new URLSearchParams(location.search).has('premier');
+let devis,choix=[],revision=0;
+function invalider(){
+  revision++;choix=[];E('composition').hidden=true;E('accord').checked=false;E('resultat').hidden=true;
+}
+function choisir(){
+  const fil=choix.find(x=>x.id===E('conversation').value);
+  E('inspecter').hidden=!fil;
+  if(fil)E('inspecter').href=lienConversation(fil.id);
+  E('accord').checked=false;
+}
+async function chercherFil(){
+  invalider();
+  if(!devis || !E('adresse').reportValidity())return;
+  const n=revision;
+  try{
+    E('etat').textContent='Recherche dans Gmail…';
+    const fils=await run('rechercherFilsDevis',E('adresse').value.trim());
+    if(n!==revision)return;
+    choix=fils;
+    const menu=E('conversation');menu.replaceChildren();
+    if(fils.length>1)menu.add(new Option('Choisir une conversation',''));
+    for(const f of fils)menu.add(new Option(f.sujet+' · '+new Date(f.date).toLocaleDateString('fr-FR'),f.id));
+    menu.add(new Option('Nouveau message','nouveau'));
+    choisir();E('composition').hidden=false;
+    E('etat').textContent=fils.length?'':'Aucun fil correspondant. Un nouveau message sera préparé.';
+  }catch(e){if(n===revision)erreur(e);}
+}
+E('chercher').onclick=chercherFil;E('adresse').oninput=invalider;E('conversation').onchange=choisir;
+E('creer').onclick=async()=>{
+  const v=E('conversation').value,fil=choix.find(x=>x.id===v);
+  if(!v || !E('accord').checked || !E('corps').value.trim()){erreur(new Error('Choisis la conversation, vérifie le PDF et coche la validation.'));return;}
+  const controles=['creer','chercher','adresse','conversation','accord','corps'];
+  controles.forEach(id=>E(id).disabled=true);
+  try{
+    const id=await run('preparerPremierDevis',{fichier:devis.fichier,version:devis.version,email:E('adresse').value.trim(),fil:fil?.id||'',dernier:fil?.dernier||'',texte:E('corps').value,valide:true});
+    E('resultat').href=lienConversation(id);E('resultat').hidden=false;E('composition').hidden=true;
+    E('etat').textContent='Brouillon préparé avec le devis en pièce jointe.';
+  }catch(e){erreur(e);}finally{controles.forEach(id=>E(id).disabled=false);}
+};
+if(premierMode){
+  E('premier').hidden=false;
+  E('corps').value=['Bonjour,','','Comme convenu, je vous joins notre devis. Est-ce que le format vous convient ?','','À bientôt !','Jean Lorilleux'].join('\n');
+  window.addEventListener('message',e=>{
+    if(e.origin!==location.origin || e.source!==parent || e.data?.type!=='premier-devis')return;
+    devis=e.data.devis;E('adresse').value=devis.email||'';
+    E('document').href='https://drive.google.com/open?id='+encodeURIComponent(devis.fichier);
+    E('document').textContent='Vérifier le PDF · '+devis.nom;
+    E('etat').textContent='Connecte Gmail pour retrouver la conversation du client.';
+  });
+}
 new ResizeObserver(()=>parent.postMessage({type:'cds-hauteur',hauteur:document.body.offsetHeight},location.origin)).observe(document.body);
 </script></body></html>
