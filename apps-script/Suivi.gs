@@ -48,7 +48,7 @@ function listerSuivi() {
       for (const fil of page) {
         if (!filActifSuivi_(fil) || dossiers.has(fil.getId())) continue;
         const d = detailsFilSuivi_(fil);
-        dossiers.set(fil.getId(), {id:fil.getId(), sujet:fil.getFirstMessageSubject(), groupe, contact:d.simple ? d.contact : 'Destinataires à vérifier'});
+        dossiers.set(fil.getId(), {id:fil.getId(), sujet:fil.getFirstMessageSubject(), groupe, contact:d.affichage || 'Destinataires à vérifier'});
       }
       if (page.length < 100) break;
     }
@@ -79,7 +79,11 @@ function detailsFilSuivi_(fil) {
   // Pour un envoi à plusieurs personnes, laisser Jean décider des destinataires dans Gmail.
   const complexe = sortant && (dernier.getCc() || dernier.getBcc() || /[,;]/.test(dernier.getTo()));
   const valide = /^[^\s<>,;@]+@[^\s<>,;@]+\.[^\s<>,;@]+$/.test(contact) && !adresses.has(contact);
-  return {fil, dernier, sortant, contact, simple: valide && !complexe, brouillon: messages.some(m => m.isDraft())};
+  const champ = sortant ? dernier.getTo() : (dernier.getReplyTo() || dernier.getFrom());
+  const externes = (champ.match(/[^\s<>,;"()@]+@[^\s<>,;"()@]+\.[^\s<>,;"()@]+/g) || [])
+    .map(adresseSuivi_).filter(email => !adresses.has(email));
+  const affichage = Array.from(new Set(externes)).join(', ');
+  return {fil, dernier, sortant, contact, affichage, simple: valide && !complexe, brouillon: messages.some(m => m.isDraft())};
 }
 
 function ouvrirSuivi(id) {
