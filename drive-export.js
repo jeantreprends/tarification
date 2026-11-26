@@ -57,7 +57,7 @@ function documentDriveAccessToken(config) {
   });
 }
 
-function pickDocumentDriveFolder(config, token) {
+function pickDocumentDriveFolder(config, token, destination) {
   const picker = window.google.picker;
   const view = new picker.DocsView(picker.ViewId.FOLDERS)
     .setIncludeFolders(true)
@@ -69,7 +69,7 @@ function pickDocumentDriveFolder(config, token) {
       .setDeveloperKey(config.apiKey)
       .setOAuthToken(token)
       .setOrigin(window.location.origin)
-      .setTitle('Choisir le dossier de destination')
+      .setTitle('Autoriser le dossier « ' + destination.name + ' »')
       .setSelectableMimeTypes(documentDriveFolderType)
       .addView(view)
       .setCallback(result => {
@@ -139,19 +139,32 @@ async function useDocumentDrive(isInvoice, chooseOnly = false) {
   try {
     const token = await documentDriveAccessToken(config);
     if (key !== documentDriveFolderKey(isInvoice)) return;
-    let folder = chooseOnly ? null : readDocumentDriveFolder(key);
-    if (!folder) {
-      status.textContent = 'Choisis le dossier sur Google Drive.';
-      folder = await pickDocumentDriveFolder(config, token);
+    const destination = isInvoice
+      ? {id: '1NzzjLalouGDCaMiJH-Hu1Q29lx26UVwD', name: 'Factures'}
+      : {id: '1iS9iDazdrfMOsRLb8zdquuuq0bw8qnfG', name: 'Devis'};
+    const cached = readDocumentDriveFolder(key);
+    let folder = cached?.id === destination.id ? cached : destination;
+    const headers = {Authorization: 'Bearer ' + token};
+    if (folder.resourceKey) headers['X-Goog-Drive-Resource-Keys'] = folder.id + '/' + folder.resourceKey;
+    const acces = await fetch('https://www.googleapis.com/drive/v3/files/' + destination.id + '?supportsAllDrives=true&fields=id,trashed,capabilities(canAddChildren)', {headers});
+    if (acces.status === 401) { documentDriveToken = undefined; throw new Error('Reconnecte Google Drive pour enregistrer le PDF.'); }
+    if (!acces.ok && ![403,404].includes(acces.status)) throw new Error('Google Drive est indisponible. Réessaie dans un instant.');
+    if (acces.ok) {
+      const infos = await acces.json();
+      if (infos.trashed || !infos.capabilities?.canAddChildren) throw new Error('Le dossier « ' + destination.name + ' » doit être accessible en écriture.');
+    } else {
+      status.textContent = 'Autorise le dossier « ' + destination.name + ' » dans Google Drive.';
+      folder = await pickDocumentDriveFolder(config, token, destination);
       if (key !== documentDriveFolderKey(isInvoice)) return;
       if (!folder) {
         status.textContent = 'Sélection du dossier annulée.';
         return;
       }
+      if (folder.id !== destination.id) throw new Error('Sélectionne le dossier « ' + destination.name + ' » des Corsaires pour continuer.');
       try { localStorage.setItem(key, JSON.stringify(folder)); } catch {}
     }
     if (chooseOnly) {
-      status.textContent = 'Dossier sélectionné · ' + folder.name;
+      status.textContent = 'Dossier autorisé · ' + folder.name;
       return;
     }
     await downloadBillingDocument(isInvoice, async file => {
