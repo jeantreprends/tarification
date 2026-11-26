@@ -12,9 +12,30 @@ function verifierCompteSuivi_() {
   }
 }
 
-function doGet() {
+function doGet(e) {
   verifierCompteSuivi_();
-  return HtmlService.createHtmlOutput(PAGE_SUIVI_).setTitle('Suivi des prestations');
+  const integre = e?.parameter?.vue === 'tarification';
+  const page = HtmlService.createHtmlOutput(integre ? pageIntegreeSuivi_() : PAGE_SUIVI_).setTitle('Suivi des prestations');
+  if (integre) page.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  return page;
+}
+
+// Le formulaire privé reste masqué et inactif jusqu'à la réponse de Tarification.
+function pageIntegreeSuivi_() {
+  const garde = `const origine = 'https://jeantreprends.github.io';
+    function activer(event) {
+      if (event.source !== window.top || event.origin !== origine || event.data !== 'cds-suivi-autorise') return;
+      window.removeEventListener('message', activer);
+      document.body.hidden = false;
+      demarrerSuivi();
+      new ResizeObserver(() => window.top.postMessage({type:'cds-suivi-hauteur', hauteur:document.body.offsetHeight}, origine)).observe(document.body);
+    }
+    window.addEventListener('message', activer);
+    window.top.postMessage('cds-suivi-pret', origine);`;
+  return PAGE_SUIVI_.replace('<body>', '<body hidden class="integre">')
+    .replace('</style>', '.integre{max-width:none;margin:0;padding:4px 8px 16px}.integre h1{display:none}.integre select,.integre textarea,.integre input:not([type=checkbox]){border:1px solid #b5cad4;border-radius:8px;padding:9px;color:inherit;background:white}</style>')
+    .replace('<script>', '<script>' + garde + '\nfunction demarrerSuivi(){')
+    .replace('</script>', '}</script>');
 }
 
 function listerSuivi() {
