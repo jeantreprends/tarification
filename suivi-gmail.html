@@ -44,24 +44,17 @@ function run(nom,...args){
 const suiviGoogle=E('suiviGoogle');
 const urlSuivi=suiviGoogle.href;
 const mobile=window.matchMedia('(pointer: coarse)').matches;
-function choisirCompteGoogle(destination){
-  const url=new URL('https://accounts.google.com/AccountChooser');
-  url.searchParams.set('Email','corsaires.swing@gmail.com');
-  url.searchParams.set('continue',destination);
-  return url.href;
-}
 if(mobile){
   E('aideMobile').hidden=false;
   E('testDirect').href=urlSuivi;
-  suiviGoogle.href=choisirCompteGoogle(urlSuivi);
-  suiviGoogle.textContent='Ouvrir le suivi avec le compte des Corsaires';
+  suiviGoogle.textContent='Ouvrir le suivi directement dans Safari';
 }
 E('connecter').onclick=()=>{
   if(fenetre && !fenetre.closed)fenetre.close();
   canal?.close();canal=null;
   const connexion=urlSuivi+'?vue=connexion';
-  fenetre=window.open(mobile?choisirCompteGoogle(connexion):connexion,'cdsConnexion',mobile?'':'popup,width=540,height=460');
-  E('etat').textContent=fenetre?(mobile?'Choisis corsaires.swing@gmail.com dans l’onglet Google, puis reviens ici.':'Connexion à Google…'):'Autorise la fenêtre Google ou ouvre le suivi dans Google.';
+  fenetre=window.open(connexion,'cdsConnexion',mobile?'':'popup,width=540,height=460');
+  E('etat').textContent=fenetre?(mobile?'Garde cet onglet Google ouvert avec le compte des Corsaires, puis reviens ici.':'Connexion à Google…'):'Autorise la fenêtre Google ou ouvre le suivi dans Google.';
   clearTimeout(attente);
   if(fenetre)attente=setTimeout(()=>{E('etat').textContent='La connexion n’a pas abouti. Réessaie ou ouvre le suivi dans Google.';},45000);
 };
