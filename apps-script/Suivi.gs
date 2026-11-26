@@ -240,6 +240,67 @@ run('listerSuivi').then(rows=>{const liste=E('fil');
   E('etat').textContent=rows.length?'':'Aucune conversation à suivre.';}).catch(erreur);
 </script></body></html>`;
 
+
+function contactDevis_(email) {
+  const contact = String(email || '').trim().toLowerCase();
+  if (!/^[a-z0-9.!#$%&'*+_^-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(contact)) throw new Error('Vérifie l’adresse e-mail du client.');
+  if ([Session.getEffectiveUser().getEmail(), ...GmailApp.getAliases()].map(adresseSuivi_).includes(contact)) throw new Error('Indique l’adresse du client.');
+  return contact;
+}
+
+function rechercherFilsDevis(email) {
+  verifierCompteSuivi_();
+  const contact = contactDevis_(email);
+  const fils = GmailApp.search('{from:"'+contact+'" to:"'+contact+'"} -in:spam -in:trash',0,50);
+  const choix = [];
+  for (const fil of fils) {
+    if (fil.isInSpam() || fil.isInTrash() || !fil.getMessages().some(m => !m.isDraft() && !m.isInTrash())) continue;
+    const d = detailsFilSuivi_(fil);
+    if (d.simple && d.contact === contact) choix.push({id:fil.getId(), sujet:fil.getFirstMessageSubject(), dernier:d.dernier.getId(), date:d.dernier.getDate().getTime()});
+  }
+  return choix.sort((a,b)=>b.date-a.date);
+}
+
+function preparerPremierDevis(p) {
+  verifierCompteSuivi_();
+  const contact = contactDevis_(p.email);
+  if (!p.valide || !p.texte?.trim() || p.texte.length>18000) throw new Error('Vérifie le devis, le destinataire et le texte.');
+  const lock = LockService.getUserLock();
+  lock.waitLock(10000);
+  try {
+    const f = DriveApp.getFileById(p.fichier);
+    const parents = f.getParents();
+    let autorise = false;
+    while (parents.hasNext()) if (parents.next().getId()===dossierDevisSuivi_()) autorise=true;
+    if (!autorise || f.isTrashed() || f.getMimeType()!==MimeType.PDF || f.getLastUpdated().getTime() !== p.version) throw new Error('Le PDF a changé. Enregistre et vérifie sa dernière version.');
+    const cle='premier-devis:'+f.getId();
+    const props=PropertiesService.getUserProperties();
+    const precedent=props.getProperty(cle);
+    if (precedent) {
+      const trace=JSON.parse(precedent);
+      if (trace.contact!==contact || trace.choix!==p.fil) throw new Error('Un brouillon a déjà été préparé pour ce PDF avec un autre destinataire ou fil.');
+      return trace.filId;
+    }
+    const options={attachments:[f.getBlob()]};
+    let filId;
+    if (p.fil) {
+      const fil=GmailApp.getThreadById(p.fil);
+      if (!fil || fil.isInTrash() || fil.isInSpam()) throw new Error('Cette conversation est indisponible.');
+      const d=detailsFilSuivi_(fil);
+      if (!d.simple || d.contact!==contact || d.dernier.getId()!==p.dernier) throw new Error('Le fil a changé. Relance la recherche.');
+      if (d.brouillon) throw new Error('Un brouillon existe déjà dans ce fil. Ouvre-le dans Gmail avant de continuer.');
+      if (d.sortant) creerReponseSortante_(d,p.texte.trim(),options);
+      else d.dernier.createDraftReply(p.texte.trim(),options);
+      filId=fil.getId();
+    } else {
+      const draft=GmailApp.createDraft(contact,'Devis – '+f.getName().replace(/\.pdf$/i,''),p.texte.trim(),options);
+      filId=draft.getMessage().getThread().getId();
+    }
+    props.setProperty(cle,JSON.stringify({contact,choix:p.fil,filId}));
+    return filId;
+  } finally { lock.releaseLock(); }
+}
+
 const CONNEXION_SUIVI_ = `<!doctype html><html lang="fr"><meta charset="utf-8"><p id="message">Connexion au suivi…</p><script>
 const app = window.top.opener;
 const origine = 'https://jeantreprends.github.io';
@@ -248,7 +309,7 @@ if (app) {
     if (event.source !== app || event.origin !== origine || event.data !== 'cds-connecter' || !event.ports[0]) return;
     const port = event.ports[0];
     port.onmessage = ({data}) => {
-      if (!['listerSuivi','ouvrirSuivi','listerDevisSuivi','preparerSuivi'].includes(data.nom)) return;
+      if (!['listerSuivi','ouvrirSuivi','listerDevisSuivi','preparerSuivi','rechercherFilsDevis','preparerPremierDevis'].includes(data.nom)) return;
       google.script.run.withSuccessHandler(valeur => port.postMessage({id:data.id,valeur}))
         .withFailureHandler(e => port.postMessage({id:data.id,erreur:e.message}))[data.nom](...data.args);
     };
