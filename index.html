@@ -611,7 +611,7 @@ const suiviCadre = byId('suiviCadre');
 let suiviAttente;
 function chargerSuivi(){
   clearTimeout(suiviAttente);
-  suiviCadre.hidden=true;
+  suiviCadre.hidden=false;
   byId('suiviConnexion').hidden=true;
   byId('suiviEtat').textContent='Chargement du suivi…';
   suiviCadre.src=suiviCadre.dataset.url;
