@@ -103,7 +103,7 @@ async function uploadDocumentDrivePdf(file, folder, token) {
     '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + metadata + '\r\n',
     '--' + boundary + '\r\nContent-Type: application/pdf\r\n\r\n', file.bytes, '\r\n--' + boundary + '--\r\n'
   ]);
-  const response = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,webViewLink', {
+  const response = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,webViewLink,modifiedTime', {
     method: 'POST', headers, body
   });
   if (response.status === 401) {
@@ -167,6 +167,7 @@ async function useDocumentDrive(isInvoice, chooseOnly = false) {
       status.textContent = 'Dossier autorisé · ' + folder.name;
       return;
     }
+    const clientEmail = byId('quoteEmail').value.trim();
     await downloadBillingDocument(isInvoice, async file => {
       if (key !== documentDriveFolderKey(isInvoice)) return;
       status.textContent = 'Enregistrement sur Google Drive…';
@@ -181,6 +182,14 @@ async function useDocumentDrive(isInvoice, chooseOnly = false) {
           link.rel = 'noopener noreferrer';
           link.textContent = 'Ouvrir dans Drive';
           status.append(link);
+          if (!isInvoice && typeof afficherPremierDevis === 'function') {
+            const preparer = document.createElement('button');
+            preparer.type='button';
+            preparer.className='button secondary';
+            preparer.textContent='Préparer l’envoi de ce devis';
+            preparer.onclick=()=>afficherPremierDevis({fichier:saved.id,version:Date.parse(saved.modifiedTime),nom:file.filename,email:clientEmail});
+            status.append(' ',preparer);
+          }
         }
       } catch (error) {
         if (key === documentDriveFolderKey(isInvoice)) status.textContent = error.message || 'L’enregistrement Drive a échoué.';
