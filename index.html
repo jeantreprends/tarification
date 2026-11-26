@@ -187,7 +187,7 @@ dialog form { display: grid; gap: 1rem; }
 </style>
 <script defer src="devis.js?v=drive"></script>
 <script defer src="drive-config.js"></script>
-<script defer src="drive-export.js?v=dossiers-cds"></script>
+<script defer src="drive-export.js?v=premier-devis"></script>
 <script defer crossorigin="anonymous" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
 <script defer src="account-config.js"></script>
 <script defer src="billing-sync.js"></script>
@@ -602,6 +602,14 @@ function renderHistory(){
 }
 const recipeTabs=['Calcul','Devis','Historique','Suivi'];
 const suiviCadre = byId('suiviCadre');
+function afficherPremierDevis(devis){
+  showPanel(recipeTabs.indexOf('Suivi'),true);
+  suiviCadre.onload=()=>{
+    suiviCadre.contentWindow.postMessage({type:'premier-devis',devis},location.origin);
+    suiviCadre.onload=null;
+  };
+  suiviCadre.src='suivi-gmail.html?premier=1';
+}
 function chargerSuivi(){ suiviCadre.src=suiviCadre.dataset.url; }
 window.addEventListener('message',event=>{
   if(event.origin===location.origin && event.source===suiviCadre.contentWindow && event.data?.type==='cds-hauteur' && Number.isFinite(event.data.hauteur)){
