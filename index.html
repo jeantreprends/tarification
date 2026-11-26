@@ -421,7 +421,13 @@ dialog form { display: grid; gap: 1rem; }
     <section class="panel full" id="panelSuivi" role="tabpanel" aria-labelledby="tabSuivi" hidden>
       <h2 class="panel-title">Suivi des prestations</h2>
       <div class="card">
-        <a class="button primary" href="https://script.google.com/macros/s/AKfycbx4-8lc6SNLE-hqINckACegEAifJx4iI0XcWx7w-ThGXsx0FPdYDHR0an1R4_2_dlcQ/exec" target="_blank" rel="noopener noreferrer">Ouvrir le suivi Gmail ↗</a>
+        <p id="suiviEtat" role="status">Chargement du suivi…</p>
+        <div id="suiviConnexion" hidden>
+          <p>Si Google demande une connexion, ouvre le suivi avec le compte des Corsaires, puis reviens ici.</p>
+          <a href="https://script.google.com/macros/s/AKfycbx4-8lc6SNLE-hqINckACegEAifJx4iI0XcWx7w-ThGXsx0FPdYDHR0an1R4_2_dlcQ/exec" target="_blank" rel="noopener noreferrer">Ouvrir la connexion Google</a>
+          <button type="button" class="button secondary" id="suiviRecharger">Recharger le suivi</button>
+        </div>
+        <iframe id="suiviCadre" title="Dossiers Gmail et préparation des réponses" data-url="https://script.google.com/macros/s/AKfycbx4-8lc6SNLE-hqINckACegEAifJx4iI0XcWx7w-ThGXsx0FPdYDHR0an1R4_2_dlcQ/exec?vue=tarification" hidden style="width:100%;height:360px;border:0"></iframe>
       </div>
     </section>
 
@@ -601,6 +607,37 @@ function renderHistory(){
   }
 }
 const recipeTabs=['Calcul','Devis','Historique','Suivi'];
+const suiviCadre = byId('suiviCadre');
+let suiviAttente;
+function chargerSuivi(){
+  clearTimeout(suiviAttente);
+  suiviCadre.hidden=true;
+  byId('suiviConnexion').hidden=true;
+  byId('suiviEtat').textContent='Chargement du suivi…';
+  suiviCadre.src=suiviCadre.dataset.url;
+  suiviAttente=setTimeout(()=>{
+    byId('suiviEtat').textContent='Le suivi intégré tarde à s’ouvrir.';
+    byId('suiviConnexion').hidden=false;
+  },15000);
+}
+byId('suiviRecharger').addEventListener('click',chargerSuivi);
+window.addEventListener('message',event=>{
+  if(window!==window.top || !/^https:\/\/(?:[a-z0-9-]+\.)*googleusercontent\.com$/.test(event.origin) || !event.source || !suiviCadre.contentWindow)return;
+  let source=event.source;
+  while(source!==suiviCadre.contentWindow){
+    if(source===source.parent || !source.parent)return;
+    source=source.parent;
+  }
+  if(event.data==='cds-suivi-pret'){
+    clearTimeout(suiviAttente);
+    suiviCadre.hidden=false;
+    byId('suiviEtat').textContent='';
+    byId('suiviConnexion').hidden=true;
+    event.source.postMessage('cds-suivi-autorise',event.origin);
+  }else if(event.data?.type==='cds-suivi-hauteur' && Number.isFinite(event.data.hauteur)){
+    suiviCadre.style.height=Math.min(5000,Math.max(180,event.data.hauteur+12))+'px';
+  }
+});
 function showPanel(index, focus=false){
   recipeTabs.forEach((name,i)=>{
     const tab=byId('tab'+name);
@@ -610,6 +647,7 @@ function showPanel(index, focus=false){
     byId('panel'+name).hidden=!selected;
     if(selected&&focus)tab.focus();
   });
+  if(recipeTabs[index]==='Suivi' && !suiviCadre.hasAttribute('src'))chargerSuivi();
   byId('estimatePanel').hidden=index>=2;
   byId('panelHistorique').style.gridColumn='1 / -1';
   byId('goToQuoteBtn').hidden=index!==0;
