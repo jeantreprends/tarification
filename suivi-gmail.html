@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><base target="_blank"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
 *{box-sizing:border-box}body{margin:0;padding:4px 8px;max-width:800px;color:#163847;font:16px/1.5 system-ui}h1{font-size:1.7rem}label{display:block;margin:.8rem 0}select,textarea,input:not([type=checkbox]){display:block;width:100%;font:inherit;padding:6px}button{padding:9px 14px;background:#005a79;color:white;border:0;border-radius:6px;font:inherit;cursor:pointer}button:disabled{opacity:.5}a{color:#005a79}p{margin:.6rem 0}[hidden]{display:none}
-</style></head><body><button id="connecter">Connecter le suivi Gmail</button> <a href="https://script.google.com/macros/s/AKfycbx4-8lc6SNLE-hqINckACegEAifJx4iI0XcWx7w-ThGXsx0FPdYDHR0an1R4_2_dlcQ/exec" target="_blank" rel="noopener">Ouvrir le suivi dans Google</a><p id="etat" role="status"></p>
+</style></head><body><button id="connecter">Connecter le suivi Gmail</button> <a id="suiviGoogle" href="https://script.google.com/macros/s/AKfycbx4-8lc6SNLE-hqINckACegEAifJx4iI0XcWx7w-ThGXsx0FPdYDHR0an1R4_2_dlcQ/exec" target="_blank" rel="noopener">Ouvrir le suivi dans Google</a><p id="etat" role="status"></p>
 <section id="premier" hidden>
 <h2>Premier envoi du devis</h2>
 <a id="document" rel="noopener">Vérifier le PDF</a>
@@ -41,11 +41,25 @@ function run(nom,...args){
     canal.postMessage({id,nom,args});
   });
 }
+const suiviGoogle=E('suiviGoogle');
+const urlSuivi=suiviGoogle.href;
+const mobile=window.matchMedia('(pointer: coarse)').matches;
+function choisirCompteGoogle(destination){
+  const url=new URL('https://accounts.google.com/AccountChooser');
+  url.searchParams.set('Email','corsaires.swing@gmail.com');
+  url.searchParams.set('continue',destination);
+  return url.href;
+}
+if(mobile){
+  suiviGoogle.href=choisirCompteGoogle(urlSuivi);
+  suiviGoogle.textContent='Ouvrir le suivi avec le compte des Corsaires';
+}
 E('connecter').onclick=()=>{
   if(fenetre && !fenetre.closed)fenetre.close();
   canal?.close();canal=null;
-  fenetre=window.open('https://script.google.com/macros/s/AKfycbx4-8lc6SNLE-hqINckACegEAifJx4iI0XcWx7w-ThGXsx0FPdYDHR0an1R4_2_dlcQ/exec?vue=connexion','cdsConnexion','popup,width=540,height=460');
-  E('etat').textContent=fenetre?'Connexion à Google…':'Autorise la fenêtre Google ou ouvre le suivi dans Google.';
+  const connexion=urlSuivi+'?vue=connexion';
+  fenetre=window.open(mobile?choisirCompteGoogle(connexion):connexion,'cdsConnexion',mobile?'':'popup,width=540,height=460');
+  E('etat').textContent=fenetre?(mobile?'Choisis corsaires.swing@gmail.com dans l’onglet Google, puis reviens ici.':'Connexion à Google…'):'Autorise la fenêtre Google ou ouvre le suivi dans Google.';
   clearTimeout(attente);
   if(fenetre)attente=setTimeout(()=>{E('etat').textContent='La connexion n’a pas abouti. Réessaie ou ouvre le suivi dans Google.';},45000);
 };
