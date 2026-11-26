@@ -40,27 +40,24 @@ function pageIntegreeSuivi_() {
 
 function listerSuivi() {
   verifierCompteSuivi_();
-  const files = new Map();
-  for (const nom of [SUIVI_LIBELLES.relance, SUIVI_LIBELLES.discussion]) {
-    const label = GmailApp.getUserLabelByName(nom);
-    if (!label) continue;
-    for (let offset = 0; ; offset += 100) {
-      const page = label.getThreads(offset, 100);
-      for (const fil of page) {
-        if (files.has(fil.getId()) || !filActifSuivi_(fil)) continue;
-        files.set(fil.getId(), {id: fil.getId(), sujet: fil.getFirstMessageSubject(), relance: nom === SUIVI_LIBELLES.relance});
-      }
-      if (page.length < 100) break;
+  const label = GmailApp.getUserLabelByName(SUIVI_LIBELLES.relance);
+  if (!label) return [];
+  const dossiers = new Map();
+  for (let offset = 0; ; offset += 100) {
+    const page = label.getThreads(offset, 100);
+    for (const fil of page) {
+      if (filActifSuivi_(fil)) dossiers.set(fil.getId(), {id: fil.getId(), sujet: fil.getFirstMessageSubject()});
     }
+    if (page.length < 100) break;
   }
-  return Array.from(files.values());
+  return Array.from(dossiers.values());
 }
 
 function filActifSuivi_(fil) {
   if (!fil || fil.isInTrash() || fil.isInSpam()) return false;
   const noms = fil.getLabels().map(l => l.getName());
   return !SUIVI_LIBELLES.exclus.some(n => noms.includes(n)) &&
-    [SUIVI_LIBELLES.discussion, SUIVI_LIBELLES.relance].some(n => noms.includes(n));
+    noms.includes(SUIVI_LIBELLES.relance);
 }
 
 function lireFilSuivi_(id) {
@@ -157,7 +154,7 @@ function creerReponseSortante_(d, texte, options) {
 const PAGE_SUIVI_ = `<!doctype html><html lang="fr"><head><base target="_blank"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
 *{box-sizing:border-box}body{margin:24px auto;padding:0 16px;max-width:640px;color:#163847;font:16px/1.5 system-ui}h1{font-size:1.7rem}label{display:block;margin:.8rem 0}select,textarea,input:not([type=checkbox]){display:block;width:100%;font:inherit;padding:6px}button{padding:9px 14px;background:#005a79;color:white;border:0;border-radius:6px;font:inherit;cursor:pointer}button:disabled{opacity:.5}a{color:#005a79}p{margin:.6rem 0}[hidden]{display:none}
 </style></head><body><h1>Suivi des prestations</h1><p id="etat" role="status">Chargement des dossiers…</p>
-<label>Dossier Gmail<select id="fil"><option value="">Choisir un dossier</option></select></label>
+<label>Dossier à relancer<select id="fil"><option value="">Choisir un dossier</option></select></label>
 <a id="gmail" hidden rel="noopener">Ouvrir le fil dans Gmail</a><section id="edition" hidden>
 <p>Destinataire · <strong id="contact"></strong></p>
 <label>Réponse<select id="type"><option value="contact">Premier échange</option><option value="devis">Envoi du devis</option><option value="relance">Relance douce</option></select></label>
@@ -180,7 +177,7 @@ devis:["Comme convenu, je vous joins notre devis. Est-ce que le format vous conv
 relance:["Je reviens vers vous pour votre événement. Avez-vous eu le temps de regarder notre proposition ?","Je reviens vers toi pour la fanfare. Tu as pu jeter un œil à notre proposition ?","Je me permets de revenir vers vous au sujet de notre proposition. Avez-vous pu l’examiner ?"]};
 function modele(){const i=E('ton').selectedIndex;E('texte').value=E('salut').value+'\\n\\n'+textes[E('type').value][i]+'\\n\\n'+['À bientôt !','À très vite,','Bien cordialement,'][i]+'\\nJean Lorilleux';}
 function options(el,items,prompt){el.replaceChildren(new Option(prompt,''));for(const x of items)el.add(new Option(x.nom,x.id));}
-E('fil').onchange=async()=>{const n=++sequence;requetePdf++;dossier=null;E('edition').hidden=true;E('gmail').hidden=true;E('ok').checked=false;E('etat').textContent='';if(!E('fil').value)return;try{const d=await run('ouvrirSuivi',E('fil').value);if(n!==sequence)return;dossier=d;E('gmail').href=lienConversation(d.filId);E('gmail').hidden=false;E('edition').hidden=d.brouillon||!d.contact;E('etat').textContent=d.brouillon?'Brouillon existant dans Gmail.':!d.contact?'Vérifie les destinataires dans Gmail.':'';E('contact').textContent=d.contact;E('type').value=E('fil').selectedOptions[0].text.startsWith('À relancer')?'relance':'contact';E('pieces').hidden=true;E('ton').selectedIndex=0;E('salut').value='Bonjour,';modele();}catch(e){if(n===sequence)erreur(e)}};
+E('fil').onchange=async()=>{const n=++sequence;requetePdf++;dossier=null;E('edition').hidden=true;E('gmail').hidden=true;E('ok').checked=false;E('etat').textContent='';if(!E('fil').value)return;try{const d=await run('ouvrirSuivi',E('fil').value);if(n!==sequence)return;dossier=d;E('gmail').href=lienConversation(d.filId);E('gmail').hidden=false;E('edition').hidden=d.brouillon||!d.contact;E('etat').textContent=d.brouillon?'Brouillon existant dans Gmail.':!d.contact?'Vérifie les destinataires dans Gmail.':'';E('contact').textContent=d.contact;E('type').value='relance';E('pieces').hidden=true;E('ton').selectedIndex=0;E('salut').value='Bonjour,';modele();}catch(e){if(n===sequence)erreur(e)}};
 let requetePdf=0;
 async function chargerDevis(){
   const numero=++requetePdf;
@@ -221,5 +218,5 @@ E('pdf').onchange=()=>{const f=fichiers.find(x=>x.id===E('pdf').value);E('ok').c
 E('preparer').onclick=async()=>{if(enCours||!dossier)return;const f=fichiers.find(x=>x.id===E('pdf').value);if(E('type').value==='devis'&&(!f||!E('ok').checked)){erreur(new Error('Vérifie le PDF et coche la validation.'));return;}
 enCours=true;E('preparer').disabled=true;E('fil').disabled=true;
 try{const r=await run('preparerSuivi',{fil:E('fil').value,contact:dossier.contact,dernier:dossier.dernier,type:E('type').value,texte:E('texte').value,fichier:f&&f.id||'',version:f&&f.version||0,valide:E('ok').checked});E('etat').textContent=r.message;E('gmail').href=lienConversation(r.filId);E('edition').hidden=true;}catch(e){erreur(e)}finally{enCours=false;E('fil').disabled=false;E('preparer').disabled=false;}};
-run('listerSuivi').then(rows=>{options(E('fil'),rows.map(r=>({id:r.id,nom:(r.relance?'À relancer · ':'En discussions · ')+r.sujet})),'Choisir un dossier');E('etat').textContent=rows.length+' dossiers ouverts.';}).catch(erreur);
+run('listerSuivi').then(rows=>{options(E('fil'),rows.map(r=>({id:r.id,nom:r.sujet})),'Choisir un dossier');E('etat').textContent=rows.length===0?'Aucun dossier à relancer.':rows.length+' dossier'+(rows.length>1?'s':'')+' à relancer.';}).catch(erreur);
 </script></body></html>`;
