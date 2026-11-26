@@ -32,7 +32,7 @@ function pageIntegreeSuivi_() {
     window.addEventListener('message', activer);
     window.top.postMessage('cds-suivi-pret', origine);`;
   return PAGE_SUIVI_.replace('<body>', '<body hidden class="integre">')
-    .replace('</style>', '.integre{max-width:none;margin:0;padding:4px 8px 16px}.integre h1{display:none}.integre select,.integre textarea,.integre input:not([type=checkbox]){border:1px solid #b5cad4;border-radius:8px;padding:9px;color:inherit;background:white}</style>')
+    .replace('.message-editable{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #869ba5;border-radius:6px;padding:8px;min-height:10em;margin-bottom:.8rem}.evenement{color:#ba1531;font-weight:700}</style>', '.integre{max-width:none;margin:0;padding:4px 8px 16px}.integre h1{display:none}.integre select,.integre textarea,.integre input:not([type=checkbox]){border:1px solid #b5cad4;border-radius:8px;padding:9px;color:inherit;background:white}</style>')
     .replace('<script>', '<script>' + garde + '\nfunction demarrerSuivi(){')
     .replace('</script>', '}</script>');
 }
@@ -172,7 +172,7 @@ const PAGE_SUIVI_ = `<!doctype html><html lang="fr"><head><base target="_blank">
 <label>Ton<select id="ton"><option value="vous">Chaleureux · vous</option><option value="tu">Familier · tu</option><option value="pro">Institutionnel</option></select></label>
 <label>Salutation<input id="salut" value="Bonjour,"></label>
 <div id="pieces" hidden><label>Devis enregistré sur Drive<select id="pdf"></select></label><span id="etatPdf" role="status"></span> <button type="button" id="rechargerPdf" hidden>Réessayer</button> <a id="voir" hidden rel="noopener">Vérifier le PDF</a><label><input type="checkbox" id="ok"> J’ai vérifié le destinataire, le montant et les frais sur ce devis.</label></div>
-<label>Texte du brouillon<textarea id="texte" rows="8"></textarea></label><button id="preparer">Préparer le brouillon Gmail</button></section><script>
+<div>Texte du brouillon</div><div id="texte" class="message-editable" contenteditable="plaintext-only" role="textbox" aria-label="Texte du brouillon" aria-multiline="true"></div><button id="preparer">Préparer le brouillon Gmail</button></section><script>
 function lienConversation(id){
   if (!/^[0-9a-f]+$/i.test(id)) throw new Error('Identifiant de conversation Gmail invalide.');
   const numero=BigInt('0x'+id).toString(10);
@@ -183,10 +183,44 @@ const run=(nom,...args)=>new Promise((resolve,reject)=>google.script.run.withSuc
 const erreur=e=>E('etat').textContent=e.message||String(e);
 let dossier, fichiers=[], sequence=0, enCours=false;
 const textes={
-contact:["Merci d’avoir pensé aux Corsaires du Swing ! Ça vous dirait qu’on s’appelle dix minutes pour parler de votre événement ?","Merci d’avoir pensé à nous ! Tu aurais dix minutes pour qu’on parle de ce que tu imagines pour la journée ?","Merci pour votre demande. Pour préparer une proposition adaptée, pourriez-vous m’indiquer un créneau pour un court échange téléphonique ?"],
-devis:["Comme convenu, je vous joins notre devis. Est-ce que le format vous convient ?","Comme promis, je te joins le devis. Dis-moi si tu veux qu’on ajuste quelque chose !","Vous trouverez en pièce jointe notre devis pour votre événement. Je reste disponible pour toute précision."],
-relance:["Je reviens vers vous pour votre événement. Avez-vous eu le temps de regarder notre proposition ?","Je reviens vers toi pour la fanfare. Tu as pu jeter un œil à notre proposition ?","Je me permets de revenir vers vous au sujet de notre proposition. Avez-vous pu l’examiner ?"]};
-function modele(){const i=E('ton').selectedIndex;E('texte').value=E('salut').value+'\\n\\n'+textes[E('type').value][i]+'\\n\\n'+['À bientôt !','À très vite,','Bien cordialement,'][i]+'\\nJean Lorilleux';}
+  "contact": [
+    "Merci beaucoup d’avoir pensé aux Corsaires du Swing pour l'animation de [événement] ! Est-ce que ça vous dirait qu’on s’appelle dix minutes pour en parler, et pour que je puisse vous faire une proposition bien détaillée ?",
+    "Merci d’avoir pensé à nous pour l'animation de [événement] ! Aurais-tu dix minutes pour discuter de ce que tu imagines pour la journée ?",
+    "Merci pour votre demande. Pour vous préparer une proposition adaptée, pourriez-vous m’indiquer un créneau qui vous arrangerait pour un court appel ?"
+  ],
+  "devis": [
+    "Comme convenu et suite à nos échanges, je vous joins notre devis pour l'animation de [événement]. Prenez le temps de le regarder, et appelez-moi pour toute question, ou pour la suite !",
+    "Comme promis et suite à nos échanges, je te joins notre devis pour l'animation de [événement]. Prends le temps de le regarder, et appelle-moi pour toute question, ou pour la suite !",
+    "Comme convenu et suite à nos échanges, je vous joins notre devis pour l'animation de [événement]. Prenez le temps de le regarder, et appelez-moi pour toute question, ou pour la suite."
+  ],
+  "relance": [
+    "Je reviens vers vous concernant l'animation de [événement]. Avez-vous eu le temps de regarder notre proposition ? Je suis joignable par téléphone si besoin.",
+    "Je reviens vers toi pour l'animation de [événement] par notre fanfare 😉. Tu as pu jeter un œil à notre proposition ? Je suis dispo par téléphone si besoin.",
+    "Je me permets de revenir vers vous au sujet de notre proposition. Avez-vous pu l’examiner ? Je suis joignable par téléphone si vous avez besoin de précisions."
+  ]
+};
+const signatures={contact:['À bientôt !','À très vite,','Bien à vous,'],devis:['À bientôt !','À très vite,','Bien cordialement,'],relance:['À bientôt !','À très vite !','Bien cordialement,']};
+function afficherModele(id,type,ton,salut){
+  const champ=E(id);
+  champ.replaceChildren();
+  const parties=textes[type][ton].split('[événement]');
+  champ.append(salut+'\\n\\n'+parties[0]);
+  if(parties.length>1){
+    const marque=document.createElement('span');
+    marque.className='evenement';
+    marque.textContent='[événement]';
+    champ.append(marque,parties[1]);
+  }
+  champ.append('\\n\\n'+signatures[type][ton]+'\\nJean Lorilleux');
+}
+function modele(){afficherModele('texte',E('type').value,E('ton').selectedIndex,E('salut').value);}
+for(const champ of document.querySelectorAll('.message-editable')){
+  champ.addEventListener('input',()=>{
+    for(const marque of champ.querySelectorAll('.evenement')){
+      if(marque.textContent!=='[événement]')marque.classList.remove('evenement');
+    }
+  });
+}
 function options(el,items,prompt){el.replaceChildren(new Option(prompt,''));for(const x of items)el.add(new Option(x.nom,x.id));}
 E('fil').onchange=async()=>{const n=++sequence;requetePdf++;dossier=null;E('edition').hidden=true;E('gmail').hidden=true;E('ok').checked=false;E('etat').textContent='';if(!E('fil').value)return;try{const d=await run('ouvrirSuivi',E('fil').value);if(n!==sequence)return;dossier=d;E('gmail').href=lienConversation(d.filId);E('gmail').hidden=false;E('edition').hidden=d.brouillon||!d.contact;E('etat').textContent=d.brouillon?'Brouillon existant dans Gmail.':!d.contact?'Vérifie les destinataires dans Gmail.':'';E('contact').textContent=d.contact;E('type').value='relance';E('pieces').hidden=true;E('ton').selectedIndex=0;E('salut').value='Bonjour,';modele();}catch(e){if(n===sequence)erreur(e)}};
 let requetePdf=0;
@@ -228,7 +262,7 @@ E('ton').onchange=modele;E('salut').onchange=modele;
 E('pdf').onchange=()=>{const f=fichiers.find(x=>x.id===E('pdf').value);E('ok').checked=false;E('voir').hidden=!f;if(f)E('voir').href=f.url;};
 E('preparer').onclick=async()=>{if(enCours||!dossier)return;const f=fichiers.find(x=>x.id===E('pdf').value);if(E('type').value==='devis'&&(!f||!E('ok').checked)){erreur(new Error('Vérifie le PDF et coche la validation.'));return;}
 enCours=true;E('preparer').disabled=true;E('fil').disabled=true;
-try{const r=await run('preparerSuivi',{fil:E('fil').value,contact:dossier.contact,dernier:dossier.dernier,type:E('type').value,texte:E('texte').value,fichier:f&&f.id||'',version:f&&f.version||0,valide:E('ok').checked});E('etat').textContent=r.message;E('gmail').href=lienConversation(r.filId);E('edition').hidden=true;}catch(e){erreur(e)}finally{enCours=false;E('fil').disabled=false;E('preparer').disabled=false;}};
+try{const r=await run('preparerSuivi',{fil:E('fil').value,contact:dossier.contact,dernier:dossier.dernier,type:E('type').value,texte:E('texte').innerText,fichier:f&&f.id||'',version:f&&f.version||0,valide:E('ok').checked});E('etat').textContent=r.message;E('gmail').href=lienConversation(r.filId);E('edition').hidden=true;}catch(e){erreur(e)}finally{enCours=false;E('fil').disabled=false;E('preparer').disabled=false;}};
 run('listerSuivi').then(rows=>{const liste=E('fil');
   options(liste,[],'Choisir une conversation');
   for(const statut of ['À relancer','Pas de réponse']){
