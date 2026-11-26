@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><base target="_blank"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
 *{box-sizing:border-box}body{margin:0;padding:4px 8px;max-width:800px;color:#163847;font:16px/1.5 system-ui}h1{font-size:1.7rem}label{display:block;margin:.8rem 0}select,textarea,input:not([type=checkbox]){display:block;width:100%;font:inherit;padding:6px}button{padding:9px 14px;background:#005a79;color:white;border:0;border-radius:6px;font:inherit;cursor:pointer}button:disabled{opacity:.5}a{color:#005a79}p{margin:.6rem 0}[hidden]{display:none}
-.message-editable{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #869ba5;border-radius:6px;padding:8px;min-height:10em;margin-bottom:.8rem}.evenement{color:#ba1531;font-weight:700}</style></head><body><button id="connecter">Connecter le suivi Gmail</button> <a id="suiviGoogle" href="https://script.google.com/macros/s/AKfycbx4-8lc6SNLE-hqINckACegEAifJx4iI0XcWx7w-ThGXsx0FPdYDHR0an1R4_2_dlcQ/exec" target="_blank" rel="noopener">Ouvrir le suivi dans Google</a><p id="etat" role="status"></p><details id="aideMobile" hidden><summary>Google affiche « Impossible d’ouvrir le fichier » ?</summary><p>Dans Safari, ouvre un onglet privé et connecte uniquement corsaires.swing@gmail.com. Ouvre ensuite le <a id="testDirect" rel="noopener" target="_blank">suivi Google en accès direct</a>. Si la liste des conversations apparaît, ouvre Tarification dans cette même session privée.</p></details>
+.message-editable{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #869ba5;border-radius:6px;padding:8px;min-height:10em;margin-bottom:.8rem}.evenement{color:#ba1531;font-weight:700}</style><script src="drive-config.js"></script><script src="gmail-mobile.js"></script></head><body><button id="connecter">Connecter le suivi Gmail</button> <a id="suiviGoogle" href="https://script.google.com/macros/s/AKfycbx4-8lc6SNLE-hqINckACegEAifJx4iI0XcWx7w-ThGXsx0FPdYDHR0an1R4_2_dlcQ/exec" target="_blank" rel="noopener">Ouvrir le suivi dans Google</a><p id="etat" role="status"></p>
 <section id="premier" hidden>
 <h2>Premier envoi du devis</h2>
 <a id="document" rel="noopener">Vérifier le PDF</a>
@@ -27,12 +27,13 @@
 function lienConversation(id){
   if (!/^[0-9a-f]+$/i.test(id)) throw new Error('Identifiant de conversation Gmail invalide.');
   const numero=BigInt('0x'+id).toString(10);
-  return 'https://mail.google.com/mail/u/0/?fs=1&th=%23thread-f:'+numero+'&search=all&tf=cv';
+  return 'https://mail.google.com/mail/u/corsaires.swing@gmail.com/?fs=1&th=%23thread-f:'+numero+'&search=all&tf=cv';
 }
 const E=id=>document.getElementById(id);
 let fenetre, canal, prochain=0, attente;
 const demandes=new Map();
 function run(nom,...args){
+  if(mobile)return suiviMobile.run(nom,...args);
   return new Promise((resolve,reject)=>{
     if(!canal || fenetre.closed){reject(new Error('Reconnecte le suivi Gmail.')); return;}
     const id=++prochain;
@@ -45,10 +46,22 @@ const suiviGoogle=E('suiviGoogle');
 const urlSuivi=suiviGoogle.href;
 const mobile=window.matchMedia('(pointer: coarse)').matches;
 if(mobile){
-  E('aideMobile').hidden=false;
-  E('testDirect').href=urlSuivi;
-  suiviGoogle.textContent='Ouvrir le suivi directement dans Safari';
-}
+  suiviGoogle.hidden=true;
+  const gis=document.createElement('script');
+  gis.src='https://accounts.google.com/gsi/client';
+  document.head.append(gis);
+  E('connecter').onclick=async()=>{
+    const bouton=E('connecter');
+    bouton.disabled=true;
+    try {
+      await suiviMobile.connecter();
+      bouton.textContent='Reconnecter Gmail';
+      E('etat').textContent='Chargement des conversations…';
+      if(premierMode){E('etat').textContent='Gmail connecté.';if(devis&&E('adresse').value)await chercherFil();}
+      else {E('liste').hidden=false; await chargerListe();}
+    } catch(e){erreur(e);} finally {bouton.disabled=false;}
+  };
+} else
 E('connecter').onclick=()=>{
   if(fenetre && !fenetre.closed)fenetre.close();
   canal?.close();canal=null;
@@ -155,7 +168,7 @@ E('pdf').onchange=()=>{const f=fichiers.find(x=>x.id===E('pdf').value);E('ok').c
 E('preparer').onclick=async()=>{if(enCours||!dossier)return;const f=fichiers.find(x=>x.id===E('pdf').value);if(E('type').value==='devis'&&(!f||!E('ok').checked)){erreur(new Error('Vérifie le PDF et coche la validation.'));return;}
 enCours=true;E('preparer').disabled=true;E('fil').disabled=true;
 try{const r=await run('preparerSuivi',{fil:E('fil').value,contact:dossier.contact,dernier:dossier.dernier,type:E('type').value,texte:E('texte').innerText,fichier:f&&f.id||'',version:f&&f.version||0,valide:E('ok').checked});E('etat').textContent=r.message;E('gmail').href=lienConversation(r.filId);E('edition').hidden=true;}catch(e){erreur(e)}finally{enCours=false;E('fil').disabled=false;E('preparer').disabled=false;}};
-function chargerListe(){run('listerSuivi').then(rows=>{const liste=E('fil');
+function chargerListe(){return run('listerSuivi').then(rows=>{const liste=E('fil');
   options(liste,[],'Choisir une conversation');
   for(const statut of ['À relancer','Pas de réponse']){
     const groupe=document.createElement('optgroup');
