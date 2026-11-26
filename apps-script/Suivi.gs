@@ -1,8 +1,6 @@
 // Ajouter ce fichier au projet de recette contenant Relances.gs.
 function dossierDevisSuivi_() {
-  const id = PropertiesService.getScriptProperties().getProperty('DOSSIER_DEVIS')?.trim();
-  if (!id) throw new Error('Ajoute la propriété de script DOSSIER_DEVIS avec l’identifiant du dossier Devis.');
-  return id;
+  return '1iS9iDazdrfMOsRLb8zdquuuq0bw8qnfG';
 }
 
 function verifierCompteSuivi_() {
@@ -14,6 +12,7 @@ function verifierCompteSuivi_() {
 
 function doGet(e) {
   verifierCompteSuivi_();
+  if (e?.parameter?.vue === 'connexion') return HtmlService.createHtmlOutput(CONNEXION_SUIVI_).setTitle('Connexion à Tarification');
   const integre = e?.parameter?.vue === 'tarification';
   const page = HtmlService.createHtmlOutput(integre ? pageIntegreeSuivi_() : PAGE_SUIVI_).setTitle('Suivi des prestations');
   if (integre) page.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -40,15 +39,19 @@ function pageIntegreeSuivi_() {
 
 function listerSuivi() {
   verifierCompteSuivi_();
-  const label = GmailApp.getUserLabelByName(SUIVI_LIBELLES.relance);
-  if (!label) return [];
   const dossiers = new Map();
-  for (let offset = 0; ; offset += 100) {
-    const page = label.getThreads(offset, 100);
-    for (const fil of page) {
-      if (filActifSuivi_(fil)) dossiers.set(fil.getId(), {id: fil.getId(), sujet: fil.getFirstMessageSubject()});
+  for (const [libelle,groupe] of [[SUIVI_LIBELLES.relance,'À relancer'],[SUIVI_LIBELLES.sansReponse,'Pas de réponse']]) {
+    const label = GmailApp.getUserLabelByName(libelle);
+    if (!label) continue;
+    for (let offset = 0; ; offset += 100) {
+      const page = label.getThreads(offset, 100);
+      for (const fil of page) {
+        if (!filActifSuivi_(fil) || dossiers.has(fil.getId())) continue;
+        const d = detailsFilSuivi_(fil);
+        dossiers.set(fil.getId(), {id:fil.getId(), sujet:fil.getFirstMessageSubject(), groupe, contact:d.simple ? d.contact : 'Destinataires à vérifier'});
+      }
+      if (page.length < 100) break;
     }
-    if (page.length < 100) break;
   }
   return Array.from(dossiers.values());
 }
@@ -57,12 +60,16 @@ function filActifSuivi_(fil) {
   if (!fil || fil.isInTrash() || fil.isInSpam()) return false;
   const noms = fil.getLabels().map(l => l.getName());
   return !SUIVI_LIBELLES.exclus.some(n => noms.includes(n)) &&
-    noms.includes(SUIVI_LIBELLES.relance);
+    [SUIVI_LIBELLES.relance,SUIVI_LIBELLES.sansReponse].some(n => noms.includes(n));
 }
 
 function lireFilSuivi_(id) {
   const fil = GmailApp.getThreadById(id);
   if (!filActifSuivi_(fil)) throw new Error('Ce dossier est sorti du suivi.');
+  return detailsFilSuivi_(fil);
+}
+
+function detailsFilSuivi_(fil) {
   const messages = fil.getMessages().filter(m => !m.isInTrash());
   const dernier = messages.slice().reverse().find(m => !m.isDraft());
   if (!dernier) throw new Error('Aucun message envoyé ou reçu.');
@@ -154,7 +161,7 @@ function creerReponseSortante_(d, texte, options) {
 const PAGE_SUIVI_ = `<!doctype html><html lang="fr"><head><base target="_blank"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
 *{box-sizing:border-box}body{margin:24px auto;padding:0 16px;max-width:640px;color:#163847;font:16px/1.5 system-ui}h1{font-size:1.7rem}label{display:block;margin:.8rem 0}select,textarea,input:not([type=checkbox]){display:block;width:100%;font:inherit;padding:6px}button{padding:9px 14px;background:#005a79;color:white;border:0;border-radius:6px;font:inherit;cursor:pointer}button:disabled{opacity:.5}a{color:#005a79}p{margin:.6rem 0}[hidden]{display:none}
 </style></head><body><h1>Suivi des prestations</h1><p id="etat" role="status">Chargement des dossiers…</p>
-<label>Dossier à relancer<select id="fil"><option value="">Choisir un dossier</option></select></label>
+<label>Conversation Gmail<select id="fil"><option value="">Choisir un dossier</option></select></label>
 <a id="gmail" hidden rel="noopener">Ouvrir le fil dans Gmail</a><section id="edition" hidden>
 <p>Destinataire · <strong id="contact"></strong></p>
 <label>Réponse<select id="type"><option value="contact">Premier échange</option><option value="devis">Envoi du devis</option><option value="relance">Relance douce</option></select></label>
@@ -218,5 +225,33 @@ E('pdf').onchange=()=>{const f=fichiers.find(x=>x.id===E('pdf').value);E('ok').c
 E('preparer').onclick=async()=>{if(enCours||!dossier)return;const f=fichiers.find(x=>x.id===E('pdf').value);if(E('type').value==='devis'&&(!f||!E('ok').checked)){erreur(new Error('Vérifie le PDF et coche la validation.'));return;}
 enCours=true;E('preparer').disabled=true;E('fil').disabled=true;
 try{const r=await run('preparerSuivi',{fil:E('fil').value,contact:dossier.contact,dernier:dossier.dernier,type:E('type').value,texte:E('texte').value,fichier:f&&f.id||'',version:f&&f.version||0,valide:E('ok').checked});E('etat').textContent=r.message;E('gmail').href=lienConversation(r.filId);E('edition').hidden=true;}catch(e){erreur(e)}finally{enCours=false;E('fil').disabled=false;E('preparer').disabled=false;}};
-run('listerSuivi').then(rows=>{options(E('fil'),rows.map(r=>({id:r.id,nom:r.sujet})),'Choisir un dossier');E('etat').textContent=rows.length===0?'Aucun dossier à relancer.':rows.length+' dossier'+(rows.length>1?'s':'')+' à relancer.';}).catch(erreur);
+run('listerSuivi').then(rows=>{const liste=E('fil');
+  options(liste,[],'Choisir une conversation');
+  for(const statut of ['À relancer','Pas de réponse']){
+    const groupe=document.createElement('optgroup');
+    groupe.label=statut;
+    for(const r of rows.filter(r=>r.groupe===statut))groupe.append(new Option(r.sujet+' - '+r.contact,r.id));
+    if(groupe.children.length)liste.append(groupe);
+  }
+  E('etat').textContent=rows.length?'':'Aucune conversation à suivre.';}).catch(erreur);
 </script></body></html>`;
+
+const CONNEXION_SUIVI_ = `<!doctype html><html lang="fr"><meta charset="utf-8"><p id="message">Connexion au suivi…</p><script>
+const app = window.top.opener;
+const origine = 'https://jeantreprends.github.io';
+if (app) {
+  window.addEventListener('message', event => {
+    if (event.source !== app || event.origin !== origine || event.data !== 'cds-connecter' || !event.ports[0]) return;
+    const port = event.ports[0];
+    port.onmessage = ({data}) => {
+      if (!['listerSuivi','ouvrirSuivi','listerDevisSuivi','preparerSuivi'].includes(data.nom)) return;
+      google.script.run.withSuccessHandler(valeur => port.postMessage({id:data.id,valeur}))
+        .withFailureHandler(e => port.postMessage({id:data.id,erreur:e.message}))[data.nom](...data.args);
+    };
+    port.postMessage({connecte:true});
+    document.getElementById('message').textContent='Google est connecté. Reviens dans Tarification et garde cette fenêtre ouverte pendant la préparation.';
+    app.focus();
+  });
+  app.postMessage('cds-connexion-prete', origine);
+} else document.getElementById('message').textContent='Ouvre la connexion depuis Tarification.';
+</script></html>`;
