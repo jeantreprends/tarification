@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><base target="_blank"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
 *{box-sizing:border-box}body{margin:0;padding:4px 8px;max-width:800px;color:#163847;font:16px/1.5 system-ui}h1{font-size:1.7rem}label{display:block;margin:.8rem 0}select,textarea,input:not([type=checkbox]){display:block;width:100%;font:inherit;padding:6px}button{padding:9px 14px;background:#005a79;color:white;border:0;border-radius:6px;font:inherit;cursor:pointer}button:disabled{opacity:.5}a{color:#005a79}p{margin:.6rem 0}[hidden]{display:none}
-.message-editable{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #869ba5;border-radius:6px;padding:8px;min-height:10em;margin-bottom:.8rem}.evenement{color:#ba1531;font-weight:700}</style><script src="drive-config.js"></script><script src="gmail-mobile.js"></script></head><body><button id="connecter">Connecter le suivi Gmail</button> <a id="suiviGoogle" href="https://script.google.com/macros/s/AKfycbx4-8lc6SNLE-hqINckACegEAifJx4iI0XcWx7w-ThGXsx0FPdYDHR0an1R4_2_dlcQ/exec" target="_blank" rel="noopener">Ouvrir le suivi dans Google</a><p id="etat" role="status"></p>
+.message-editable{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #869ba5;border-radius:6px;padding:8px;min-height:10em;margin-bottom:.8rem}.evenement{color:#ba1531;font-weight:700}</style><script src="drive-config.js"></script><script src="gmail-mobile.js"></script></head><body><button id="connecter">Connecter Gmail dans Tarification</button><p id="etat" role="status"></p>
 <section id="premier" hidden>
 <h2>Premier envoi du devis</h2>
 <a id="document" rel="noopener">Vérifier le PDF</a>
@@ -30,27 +30,12 @@ function lienConversation(id){
   return 'https://mail.google.com/mail/u/corsaires.swing@gmail.com/?fs=1&th=%23thread-f:'+numero+'&search=all&tf=cv';
 }
 const E=id=>document.getElementById(id);
-let fenetre, canal, prochain=0, attente;
-const demandes=new Map();
-function run(nom,...args){
-  if(mobile)return suiviMobile.run(nom,...args);
-  return new Promise((resolve,reject)=>{
-    if(!canal || fenetre.closed){reject(new Error('Reconnecte le suivi Gmail.')); return;}
-    const id=++prochain;
-    const delai=setTimeout(()=>{demandes.delete(id);reject(new Error('Google tarde à répondre. Rouvre le dossier avant de réessayer.'));},60000);
-    demandes.set(id,{resolve,reject,delai});
-    canal.postMessage({id,nom,args});
-  });
-}
-const suiviGoogle=E('suiviGoogle');
-const urlSuivi=suiviGoogle.href;
-const mobile=window.matchMedia('(pointer: coarse)').matches;
-if(mobile){
-  suiviGoogle.hidden=true;
-  const gis=document.createElement('script');
-  gis.src='https://accounts.google.com/gsi/client';
-  document.head.append(gis);
-  E('connecter').onclick=async()=>{
+function run(nom,...args){return suiviMobile.run(nom,...args);}
+const gis=document.createElement('script');
+gis.src='https://accounts.google.com/gsi/client';
+gis.onerror=()=>{E('etat').textContent='La connexion Google n’a pas pu se charger. Recharge cette page pour réessayer.';};
+document.head.append(gis);
+E('connecter').onclick=async()=>{
     const bouton=E('connecter');
     bouton.disabled=true;
     try {
@@ -61,30 +46,6 @@ if(mobile){
       else {E('liste').hidden=false; await chargerListe();}
     } catch(e){erreur(e);} finally {bouton.disabled=false;}
   };
-} else
-E('connecter').onclick=()=>{
-  if(fenetre && !fenetre.closed)fenetre.close();
-  canal?.close();canal=null;
-  const connexion=urlSuivi+'?vue=connexion';
-  fenetre=window.open(connexion,'cdsConnexion',mobile?'':'popup,width=540,height=460');
-  E('etat').textContent=fenetre?(mobile?'Garde cet onglet Google ouvert avec le compte des Corsaires, puis reviens ici.':'Connexion à Google…'):'Autorise la fenêtre Google ou ouvre le suivi dans Google.';
-  clearTimeout(attente);
-  if(fenetre)attente=setTimeout(()=>{E('etat').textContent='La connexion n’a pas abouti. Réessaie ou ouvre le suivi dans Google.';},45000);
-};
-window.addEventListener('message',event=>{
-  if(!fenetre || !event.source || event.data!=='cds-connexion-prete' || event.source.top!==fenetre || !/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(event.origin))return;
-  const paire=new MessageChannel();
-  canal=paire.port1;
-  canal.onmessage=({data})=>{
-    if(data.connecte){
-      clearTimeout(attente);E('connecter').textContent='Reconnecter Gmail';if(premierMode){if(devis&&E('adresse').value)chercherFil();}else{E('liste').hidden=false;chargerListe();}return;
-    }
-    const demande=demandes.get(data.id);if(!demande)return;
-    demandes.delete(data.id);clearTimeout(demande.delai);
-    if(data.erreur)demande.reject(new Error(data.erreur));else demande.resolve(data.valeur);
-  };
-  event.source.postMessage('cds-connecter',event.origin,[paire.port2]);
-});
 const erreur=e=>E('etat').textContent=e.message||String(e);
 let dossier, fichiers=[], sequence=0, enCours=false;
 const textes={
