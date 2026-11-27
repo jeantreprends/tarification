@@ -421,7 +421,7 @@ dialog form { display: grid; gap: 1rem; }
     <section class="panel full" id="panelSuivi" role="tabpanel" aria-labelledby="tabSuivi" hidden>
       <h2 class="panel-title">Suivi des prestations</h2>
       <div class="card">
-        <iframe id="suiviCadre" title="Dossiers Gmail et préparation des réponses" data-url="suivi-gmail.html" style="width:100%;height:180px;border:0"></iframe>
+        <iframe id="suiviCadre" title="Dossiers Gmail et préparation des réponses" data-url="suivi-gmail.html?v=gmail-integre-2" style="width:100%;height:180px;border:0"></iframe>
       </div>
     </section>
 
@@ -608,7 +608,7 @@ function afficherPremierDevis(devis){
     suiviCadre.contentWindow.postMessage({type:'premier-devis',devis},location.origin);
     suiviCadre.onload=null;
   };
-  suiviCadre.src='suivi-gmail.html?premier=1';
+  suiviCadre.src=suiviCadre.dataset.url+'&premier=1';
 }
 function chargerSuivi(){ suiviCadre.src=suiviCadre.dataset.url; }
 window.addEventListener('message',event=>{
@@ -680,6 +680,7 @@ function initialize(){
       }
     });
   });
+  if(location.hash==='#suivi') showPanel(recipeTabs.indexOf('Suivi'));
   byId('goToQuoteBtn').addEventListener('click',()=>showPanel(1,true));
   byId('newBillingBtn').addEventListener('click',startNewBilling);
   byId('historySearch').addEventListener('input',renderHistory);
