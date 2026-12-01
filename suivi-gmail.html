@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><base target="_blank"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
 *{box-sizing:border-box}body{margin:0;padding:4px 8px;max-width:800px;color:#163847;font:16px/1.5 system-ui}h1{font-size:1.7rem}label{display:block;margin:.8rem 0}select,textarea,input:not([type=checkbox]){display:block;width:100%;font:inherit;padding:6px}button{padding:9px 14px;background:#005a79;color:white;border:0;border-radius:6px;font:inherit;cursor:pointer}button:disabled{opacity:.5}a{color:#005a79}p{margin:.6rem 0}[hidden]{display:none}
-.message-editable{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #869ba5;border-radius:6px;padding:8px;min-height:10em;margin-bottom:.8rem}.evenement{color:#ba1531;font-weight:700}</style><script src="drive-config.js"></script><script src="gmail-mobile.js"></script></head><body><button id="connecter">Connecter Gmail dans Tarification</button><p id="etat" role="status"></p>
+.message-editable{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #869ba5;border-radius:6px;padding:8px;min-height:10em;margin-bottom:.8rem}.evenement{color:#ba1531;font-weight:700}#historique{margin:1rem 0}#historique h2{font-size:1rem}#messages{max-height:24rem;overflow:auto}#messages summary{cursor:pointer;padding:.4rem 0;overflow-wrap:anywhere}#messages p{white-space:pre-wrap;overflow-wrap:anywhere;padding-left:1rem}</style><script src="drive-config.js"></script><script src="gmail-mobile.js?v=historique"></script></head><body><button id="connecter">Connecter Gmail dans Tarification</button><p id="etat" role="status"></p>
 <section id="premier" hidden>
 <h2>Premier envoi du devis</h2>
 <a id="document" rel="noopener">Vérifier le PDF</a>
@@ -17,7 +17,7 @@
 <p><a href="suivi-gmail.html" target="_self">Revenir aux relances</a></p>
 </section>
 <label id="liste" hidden>Conversation Gmail<select id="fil"><option value="">Choisir un dossier</option></select></label>
-<a id="gmail" hidden rel="noopener">Ouvrir le fil dans Gmail</a><section id="edition" hidden>
+<a id="gmail" hidden rel="noopener">Ouvrir le fil dans Gmail</a><section id="historique" hidden><h2>Historique de la conversation</h2><div id="messages"></div></section><section id="edition" hidden>
 <p>Destinataire · <strong id="contact"></strong></p>
 <label>Réponse<select id="type"><option value="contact">Premier échange</option><option value="devis">Envoi du devis</option><option value="relance">Relance douce</option></select></label>
 <label>Ton<select id="ton"><option value="vous">Chaleureux · vous</option><option value="tu">Familier · tu</option><option value="pro">Institutionnel</option></select></label>
@@ -88,7 +88,23 @@ for(const champ of document.querySelectorAll('.message-editable')){
   });
 }
 function options(el,items,prompt){el.replaceChildren(new Option(prompt,''));for(const x of items)el.add(new Option(x.nom,x.id));}
-E('fil').onchange=async()=>{const n=++sequence;requetePdf++;dossier=null;E('edition').hidden=true;E('gmail').hidden=true;E('ok').checked=false;E('etat').textContent='';if(!E('fil').value)return;try{const d=await run('ouvrirSuivi',E('fil').value);if(n!==sequence)return;dossier=d;E('gmail').href=lienConversation(d.filId);E('gmail').hidden=false;E('edition').hidden=d.brouillon||!d.contact;E('etat').textContent=d.brouillon?'Brouillon existant dans Gmail.':!d.contact?'Vérifie les destinataires dans Gmail.':'';E('contact').textContent=d.contact;E('type').value='relance';E('pieces').hidden=true;E('ton').selectedIndex=0;E('salut').value='Bonjour,';modele();}catch(e){if(n===sequence)erreur(e)}};
+function afficherHistorique(messages) {
+  const liste = E('messages');
+  liste.replaceChildren();
+  E('historique').hidden = !messages.length;
+  for (const message of [...messages].reverse()) {
+    const ligne = document.createElement('details');
+    ligne.open = !liste.childElementCount;
+    const titre = document.createElement('summary');
+    titre.textContent = message.auteur + ' · ' + new Date(message.date).toLocaleString('fr-FR', {dateStyle:'short',timeStyle:'short'});
+    const corps = document.createElement('p');
+    corps.textContent = message.texte;
+    ligne.append(titre, corps);
+    liste.append(ligne);
+  }
+  liste.scrollTop = 0;
+}
+E('fil').onchange=async()=>{const n=++sequence;afficherHistorique([]);requetePdf++;dossier=null;E('edition').hidden=true;E('gmail').hidden=true;E('ok').checked=false;E('etat').textContent='';if(!E('fil').value)return;try{const d=await run('ouvrirSuivi',E('fil').value);if(n!==sequence)return;dossier=d;afficherHistorique(d.messages || []);E('gmail').href=lienConversation(d.filId);E('gmail').hidden=false;E('edition').hidden=d.brouillon||!d.contact;E('etat').textContent=d.brouillon?'Brouillon existant dans Gmail.':!d.contact?'Vérifie les destinataires dans Gmail.':'';E('contact').textContent=d.contact;E('type').value='relance';E('pieces').hidden=true;E('ton').selectedIndex=0;E('salut').value='Bonjour,';modele();}catch(e){if(n===sequence)erreur(e)}};
 let requetePdf=0;
 async function chargerDevis(){
   const numero=++requetePdf;
