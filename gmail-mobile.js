@@ -45,13 +45,42 @@ const suiviMobile = (() => {
   }
   const header=(m,key)=>m.payload.headers.find(h=>h.name.toLowerCase()===key)?.value||'';
   const emails=s=>[...new Set((s.match(/[A-Z0-9._%+'-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig)||[]).map(x=>x.toLowerCase()))];
-  async function fil(id) {
-    const t=await api(gmail+'threads/'+encodeURIComponent(id)+'?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Reply-To&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Message-ID&metadataHeaders=References');
+  function texteMessage(part) {
+    if (!part || part.filename) return '';
+    const type = part.mimeType;
+    if (type?.startsWith('multipart/')) {
+      const parts = part.parts || [];
+      if (type === 'multipart/alternative') {
+        const plain = parts.find(p => p.mimeType === 'text/plain');
+        return texteMessage(plain) || parts.map(texteMessage).find(Boolean) || '';
+      }
+      return parts.map(texteMessage).filter(Boolean).join('\n\n');
+    }
+    if (!['text/plain', 'text/html'].includes(type) || !part.body?.data) return '';
+    const bytes = Uint8Array.from(atob(part.body.data.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+    const contentType = part.headers?.find(h => h.name.toLowerCase() === 'content-type')?.value || '';
+    const charset = contentType.match(/charset=["']?([^;"'\s]+)/i)?.[1];
+    let decoder;
+    try { decoder = new TextDecoder(charset); } catch { decoder = new TextDecoder(); }
+    const source = decoder.decode(bytes);
+    if (type === 'text/plain') return source.trim();
+    const template = document.createElement('template');
+    template.innerHTML = source;
+    template.content.querySelectorAll('script,style,head,title,iframe,object,svg').forEach(el => el.remove());
+    template.content.querySelectorAll('br,p,div,li,tr,blockquote').forEach(el => el.append('\n'));
+    return template.content.textContent.trim();
+  }
+  async function fil(id, historique = false) {
+    const t=await api(gmail+'threads/'+encodeURIComponent(id)+(historique ? '?format=full' : '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Reply-To&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Message-ID&metadataHeaders=References'));
     const m=t.messages.filter(x=>!x.labelIds?.includes('DRAFT')).at(-1);
     if(!m) refuse('Aucun message envoyé ou reçu dans cette conversation.');
     const sent=m.labelIds?.includes('SENT');
     const contacts=emails(sent?header(m,'to')+', '+header(m,'cc'):(header(m,'reply-to')||header(m,'from'))).filter(x=>x!==compte);
-    return {id:t.id,filId:t.id,sujet:header(m,'subject'),contact:contacts.length===1?contacts[0]:'',dernier:m.id,date:Number(m.internalDate),brouillon:t.messages.some(x=>x.labelIds?.includes('DRAFT')),message:m};
+    const messages = historique ? t.messages.filter(x => !x.labelIds?.includes('DRAFT')).map(x => ({
+      auteur: header(x,'from'), date: Number(x.internalDate),
+      texte: texteMessage(x.payload) || x.snippet || 'Message sans texte.'
+    })).sort((a,b) => a.date-b.date) : undefined;
+    return {messages,id:t.id,filId:t.id,sujet:header(m,'subject'),contact:contacts.length===1?contacts[0]:'',dernier:m.id,date:Number(m.internalDate),brouillon:t.messages.some(x=>x.labelIds?.includes('DRAFT')),message:m};
   }
   async function lister() {
     const labels=(await api(gmail+'labels')).labels, rows=new Map();
@@ -112,6 +141,6 @@ const suiviMobile = (() => {
     const d=await api(gmail+'drafts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:{raw,threadId:p.fil||undefined}})});
     return d.message.threadId;
   }
-  const actions={listerSuivi:lister,ouvrirSuivi:fil,listerDevisSuivi:fichiers,rechercherFilsDevis:rechercher,preparerPremierDevis:preparer,preparerSuivi:async p=>({filId:await preparer(p),message:'Brouillon préparé dans Gmail.'})};
+  const actions={listerSuivi:lister,ouvrirSuivi:id=>fil(id,true),listerDevisSuivi:fichiers,rechercherFilsDevis:rechercher,preparerPremierDevis:preparer,preparerSuivi:async p=>({filId:await preparer(p),message:'Brouillon préparé dans Gmail.'})};
   return {connecter,run:(nom,...args)=>actions[nom](...args)};
 })();
