@@ -259,17 +259,22 @@ async function createQuotePdf(fields, data, iban, logoBytes, regularFontBytes, b
     }
   }
 
-  function feeRow(title, detailLines, cents, size = 12) {
+  function feeRow(title, detailLines, cents, size = 12, {bullets = false} = {}) {
     const textWidth = right - margin - 121;
     const titles = wrap(title, textWidth, size, bold);
-    const details = detailLines.flatMap(detail => wrap(detail, textWidth, 10.5));
+    const indent = bullets ? 11 : 0;
+    const details = detailLines.flatMap(detail => wrap(detail, textWidth - indent, 10.5)
+      .map((line, index) => ({line, bullet: bullets && index === 0})));
     const rowHeight = 36 + (titles.length - 1 + details.length) * 15;
     ensureRoom(rowHeight);
     const titleY = y + 21;
     titles.forEach((line, index) => text(line, margin, titleY + index * 15, {font: bold, size}));
     text(currency(cents), right, titleY, {font: bold, size, align: 'right'});
-    details.forEach((line, index) => text(line, margin, titleY + 16 + (titles.length - 1 + index) * 15,
-      {size: 10.5, color: muted}));
+    details.forEach(({line, bullet}, index) => {
+      const top = titleY + 16 + (titles.length - 1 + index) * 15;
+      if (bullet) text('•', margin, top, {size: 10.5, color: muted});
+      text(line, margin + indent, top, {size: 10.5, color: muted});
+    });
     y += rowHeight;
     rule(margin, y, right);
   }
@@ -318,12 +323,18 @@ async function createQuotePdf(fields, data, iban, logoBytes, regularFontBytes, b
   rule(margin, y, right, border, 1);
 
   const eventDetails = [dateLabel(fields.quoteEventDate), fields.quoteLocation, fields.quoteDescription].filter(Boolean).join(' · ');
-  const serviceDetails = [data.formula !== 'Autre' && ('Formule : ' + data.formula), eventDetails].filter(Boolean);
-  if (amounts.discountRate) {
-    serviceDetails.push('Remise de ' + amounts.discountRate.toLocaleString('fr-FR') + ' % sur ' +
-      currency(amounts.service) + ' (' + currency(-amounts.discount) + ')');
-  }
-  feeRow('Animation musicale · ' + fields.quoteEvent, serviceDetails, amounts.netService, 13);
+  const formulaLabel = data.formula === 'Autre' ? 'Formule personnalisée' : 'Formule : ' + data.formula;
+  const discountLabel = 'Remise de ' + amounts.discountRate.toLocaleString('fr-FR') + ' %';
+  const serviceDetails = invoice ? [
+    data.formula !== 'Autre' && formulaLabel,
+    eventDetails,
+    amounts.discountRate && discountLabel + ' sur ' + currency(amounts.service) + ' (' + currency(-amounts.discount) + ')'
+  ] : [
+    formulaLabel + ' (' + compactCurrency.format(amounts.service / 100) + ')',
+    amounts.discountRate && discountLabel + ' (' + compactCurrency.format(-amounts.discount / 100) + ')',
+    eventDetails
+  ];
+  feeRow('Animation musicale · ' + fields.quoteEvent, serviceDetails.filter(Boolean), amounts.netService, 13, {bullets: !invoice});
   if (amounts.travel.length) {
     const travel = amounts.travel.map(line => line.label + ' ' + compactCurrency.format(line.cents / 100)).join('  ·  ');
     feeRow('Transport', [travel], amounts.transport);
