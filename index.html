@@ -99,6 +99,9 @@ select { appearance: none; padding-right: 2.05rem; background-image: linear-grad
 .currency-symbol { position: absolute; right: .75rem; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .custom-formula { display: none; margin-top: .8rem; }
 .custom-formula.visible { display: block; }
+.field .discount-toggle { display: inline-flex; align-items: center; gap: .5rem; margin: .6rem 0 0; cursor: pointer; }
+.discount-toggle input { width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; accent-color: var(--accent); }
+#discountField { max-width: 13rem; margin-top: .55rem; }
 .musician-control { display: grid; grid-template-columns: 2.8rem 1fr 2.8rem; gap: .3rem; }
 .musician-control input { text-align: center; appearance: textfield; }
 .musician-control input::-webkit-inner-spin-button { appearance: none; }
@@ -185,7 +188,8 @@ dialog form { display: grid; gap: 1rem; }
   .billing-actions button { white-space: normal; text-align: center; }
 }
 </style>
-<script defer src="devis.js?v=drive"></script>
+<script defer src="tarif.js"></script>
+<script defer src="devis.js?v=remise"></script>
 <script defer src="drive-config.js"></script>
 <script defer src="drive-export.js?v=premier-devis"></script>
 <script defer crossorigin="anonymous" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
@@ -256,6 +260,14 @@ dialog form { display: grid; gap: 1rem; }
           <div id="customFormulaField" class="custom-formula">
             <label for="customRate">Montant personnalisé</label>
             <div class="currency-input"><input id="customRate" type="number" min="0" step="0.01" value="0" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
+          </div>
+          <label class="discount-toggle"><input id="discountEnabled" type="checkbox" aria-controls="discountField" onchange="calculate()">Appliquer une remise</label>
+          <div id="discountField" hidden>
+            <label for="discountRate">Remise sur la prestation (%)</label>
+            <div class="currency-input">
+              <input id="discountRate" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0" oninput="calculate()" onchange="this.value=normalizeDiscountRate(this.value); calculate()">
+              <span class="currency-symbol" aria-hidden="true">%</span>
+            </div>
           </div>
         </div>
 
@@ -433,6 +445,7 @@ dialog form { display: grid; gap: 1rem; }
         </div>
         <dl class="breakdown">
           <div><dt>Prestation</dt><dd id="net">1 200,00 €</dd></div>
+          <div id="discountRow" hidden><dt id="discountLabel">Remise</dt><dd id="discountAmount"></dd></div>
           <div><dt>Frais</dt><dd id="costs">0,00 €</dd></div>
           <div><dt>Cachets</dt><dd id="fees">600,00 €</dd></div>
           <div class="margin-line"><dt>Marge estimée</dt><dd><strong id="margin">600,00 €</strong><small id="marginPct">50,00 %</small></dd></div>
@@ -459,7 +472,6 @@ dialog form { display: grid; gap: 1rem; }
 </main>
 
 <script>
-var rates={"La courte Swing":1200,"La Swing tout-terrain":1500,"La complète du Swing":1800};
 var HISTORY_KEY='tarification-history-v1';
 var DEFAULT_FEE_PER_MUSICIAN=150;
 var activeBillingId=null;
@@ -481,10 +493,7 @@ function setFeeEditing(editing){
 }
 function setSignedClass(id,value){var n=byId(id);if(!n)return;n.classList.toggle('good',value>=0);n.classList.toggle('bad',value<0)}
 function formulaChanged(){var f=byId('formula'),c=byId('customFormulaField'),isCustom=f&&f.value==='Autre';if(c)c.classList.toggle('visible',isCustom);calculate()}
-function calculate(){var f=byId('formula'),formula=f?f.value:'',net=formula==='Autre'?numberValue('customRate'):(rates[formula]||0),cost4=numberValue('cost4'),cost5=numberValue('cost5'),cost6=numberValue('cost6'),cost7=numberValue('cost7'),costs=cost4+cost5+cost6+cost7,musicians=numberValue('musicians'),feePerMusician=currentFeePerMusician(),fees=musicians*feePerMusician,invoice=net+costs,margin=invoice-costs-fees,marginPct=invoice?margin/invoice*100:0,actual=numberValue('actual'),realMargin=actual-costs-fees,realMarginPct=actual?realMargin/actual*100:0;byId('net').textContent=euro(net);byId('costs').textContent=euro(costs);byId('expenseSummary').textContent=euro(costs);byId('fees').textContent=euro(fees);byId('invoice').textContent=euro(invoice);byId('margin').textContent=euro(margin);byId('marginPct').textContent=percent(marginPct);byId('realMargin').textContent=euro(realMargin);byId('realMarginPct').textContent=percent(realMarginPct);setSignedClass('margin',margin);setSignedClass('marginPct',marginPct);setSignedClass('realMargin',realMargin);setSignedClass('realMarginPct',realMarginPct)}
 function changeMusicians(delta){var i=byId('musicians');if(!i)return;var c=Math.round(numberValue('musicians'));if(c<0)c=0;i.value=Math.max(0,c+delta);calculate()}
-function currentBillingData(){return{formula:byId('formula')?byId('formula').value:'La courte Swing',customRate:numberValue('customRate'),musicians:numberValue('musicians'),feePerMusician:currentFeePerMusician(),cost4:numberValue('cost4'),cost5:numberValue('cost5'),cost6:numberValue('cost6'),cost7:numberValue('cost7'),actual:numberValue('actual')}}
-function totalFromData(d){if(!d)return 0;var net=d.formula==='Autre'?Number(d.customRate||0):(rates[d.formula]||0),costs=Number(d.cost4||0)+Number(d.cost5||0)+Number(d.cost6||0)+Number(d.cost7||0);return net+costs}
 function readHistory(key=billingStorageKey(HISTORY_KEY)){try{var p=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(p)?p:(Array.isArray(p.items)?p.items:[])}catch(e){return[]}}
 function writeHistory(h){
   try{
@@ -559,7 +568,7 @@ function updateBilling(){
     renderHistory();
   }
 }
-function loadBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item||!item.data)return;var d=item.data,f=d.formula||'La courte Swing',node=byId('formula');if(node){var exists=Array.prototype.some.call(node.options,function(o){return o.value===f});node.value=exists?f:'Autre'}byId('customRate').value=Number(d.customRate||0);byId('musicians').value=Number(d.musicians||0);byId('feePerMusician').value=d.feePerMusician??DEFAULT_FEE_PER_MUSICIAN;setFeeEditing(false);byId('cost4').value=Number(d.cost4||0);byId('cost5').value=Number(d.cost5||0);byId('cost6').value=Number(d.cost6||0);byId('cost7').value=Number(d.cost7||0);byId('actual').value=Number(d.actual||0);formulaChanged();loadQuoteFields(item.quote);setActiveBilling(item);byId('expenseFields').open=Boolean(d.cost4||d.cost5||d.cost6||d.cost7);byId('actualFields').open=Boolean(d.actual);showPanel(0)}
+function loadBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item||!item.data)return;var d=item.data,f=d.formula||'La courte Swing',node=byId('formula');if(node){var exists=Array.prototype.some.call(node.options,function(o){return o.value===f});node.value=exists?f:'Autre'}loadDiscount(d);byId('customRate').value=Number(d.customRate||0);byId('musicians').value=Number(d.musicians||0);byId('feePerMusician').value=d.feePerMusician??DEFAULT_FEE_PER_MUSICIAN;setFeeEditing(false);byId('cost4').value=Number(d.cost4||0);byId('cost5').value=Number(d.cost5||0);byId('cost6').value=Number(d.cost6||0);byId('cost7').value=Number(d.cost7||0);byId('actual').value=Number(d.actual||0);formulaChanged();loadQuoteFields(item.quote);setActiveBilling(item);byId('expenseFields').open=Boolean(d.cost4||d.cost5||d.cost6||d.cost7);byId('actualFields').open=Boolean(d.actual);showPanel(0)}
 function renameBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item)return;var name=prompt('Nouveau nom :',item.name||'Facturation');if(name===null)return;name=name.trim();if(!name){alert('Le nom ne peut pas être vide.');return}item.name=name;if(writeHistory(h)){
   if(item.id===activeBillingId)setActiveBilling(item);
   renderHistory();
@@ -633,6 +642,7 @@ function showPanel(index, focus=false){
 }
 function clearBillingForm(){
   byId('formula').selectedIndex=0;
+  loadDiscount();
   for(const field of ['customRate','musicians','feePerMusician','cost4','cost5','cost6','cost7','actual']){
     byId(field).value=byId(field).defaultValue;
   }
