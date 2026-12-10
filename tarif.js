@@ -24,13 +24,14 @@ function quoteAmounts(data) {
 }
 
 function currentBillingData() {
+  const [firstGroup, ...additionalMusicianGroups] = Array.from(byId('musicianGroups').children, readMusicianGroup);
   return {
     formula: byId('formula').value,
     customRate: numberValue('customRate'),
     discountEnabled: byId('discountEnabled').checked,
     discountRate: normalizeDiscountRate(numberValue('discountRate')),
-    musicians: numberValue('musicians'),
-    feePerMusician: currentFeePerMusician(),
+    ...firstGroup,
+    additionalMusicianGroups,
     cost4: numberValue('cost4'),
     cost5: numberValue('cost5'),
     cost6: numberValue('cost6'),
@@ -51,7 +52,9 @@ function calculate() {
   const data = currentBillingData();
   const amounts = quoteAmounts(data);
   const costs = (amounts.transport + amounts.other) / 100;
-  const fees = data.musicians * data.feePerMusician;
+  const feeCents = [data, ...data.additionalMusicianGroups].reduce((sum, group) =>
+    sum + group.musicians * Math.round(group.feePerMusician * 100), 0);
+  const fees = feeCents / 100;
   const invoice = amounts.total / 100;
   const net = amounts.netService / 100;
   const margin = net - fees;

@@ -85,6 +85,9 @@ select { appearance: none; padding-right: 2.05rem; background-image: linear-grad
 .field .discount-toggle { display: inline-flex; align-items: center; gap: .5rem; margin: .6rem 0 0; cursor: pointer; }
 .discount-toggle input { width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; accent-color: var(--accent); }
 #discountField { max-width: 13rem; margin-top: .55rem; }
+.musician-group + .musician-group { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+#addMusicianGroup, .remove-group { justify-self: start; }
+.remove-group { background: transparent; color: var(--muted); border: 0; padding: .2rem 0; font-size: .82rem; text-decoration: underline; text-underline-offset: .18em; }
 .musician-control { display: grid; grid-template-columns: 2.8rem 1fr 2.8rem; gap: .3rem; }
 .musician-control input { text-align: center; appearance: textfield; }
 .musician-control input::-webkit-inner-spin-button { appearance: none; }
@@ -164,7 +167,8 @@ dialog form { display: grid; gap: 1rem; }
   .history-item { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
-<script defer src="tarif.js?v=calcul-marge-estimee"></script>
+<script defer src="musiciens.js"></script>
+<script defer src="tarif.js?v=groupes-musiciens"></script>
 <script defer src="devis.js?v=puces-devis"></script>
 </head>
 <body>
@@ -210,19 +214,25 @@ dialog form { display: grid; gap: 1rem; }
           </div>
         </div>
 
-        <div class="field">
-          <label for="musicians">Nombre de musiciens</label>
-          <div class="musician-control">
-            <button class="step-btn" type="button" aria-label="Retirer un musicien" onclick="changeMusicians(-1)">−</button>
-            <input id="musicians" type="number" min="0" step="1" value="4" inputmode="numeric" oninput="calculate()" onchange="calculate()">
-            <button class="step-btn" type="button" aria-label="Ajouter un musicien" onclick="changeMusicians(1)">+</button>
+        <div class="full" id="musicianGroups"></div>
+        <template id="musicianGroupTemplate">
+          <div class="musician-group form-grid" role="group">
+            <div class="field">
+              <label class="count-label">Nombre de musiciens</label>
+              <div class="musician-control">
+                <button class="step-btn" type="button" aria-label="Retirer un musicien" data-step="-1">−</button>
+                <input class="musician-count" type="number" min="0" step="1" inputmode="numeric">
+                <button class="step-btn" type="button" aria-label="Ajouter un musicien" data-step="1">+</button>
+              </div>
+            </div>
+            <div class="field">
+              <label class="fee-label">Cachet par musicien</label>
+              <div class="currency-input"><input class="musician-fee" type="number" min="0" step="0.01" inputmode="decimal"><span class="currency-symbol">€</span></div>
+            </div>
+            <button type="button" class="remove-group full" hidden>Retirer ce groupe</button>
           </div>
-        </div>
-        <div class="field">
-          <label for="feePerMusician">Cachet par musicien</label>
-          <div class="currency-input"><input id="feePerMusician" type="number" min="0" step="0.01" value="150" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
-        </div>
-
+        </template>
+        <button id="addMusicianGroup" class="history-btn full" type="button">+ Ajouter un groupe de musiciens</button>
         </div>
       </section>
       <details class="card" id="expenseFields">
@@ -418,23 +428,21 @@ function byId(id){return document.getElementById(id)}
 function numberValue(id){var n=byId(id);if(!n)return 0;var v=parseFloat(String(n.value).replace(',','.'));return isNaN(v)?0:v}
 function euro(value){var n=isFinite(value)?value:0;try{return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n)}catch(e){return n.toFixed(2).replace('.',',')+' €'}}
 function percent(value){var n=isFinite(value)?value:0;try{return new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n)+' %'}catch(e){return n.toFixed(2).replace('.',',')+' %'}}
-function currentFeePerMusician(){
-  return byId('feePerMusician').value === '' ? DEFAULT_FEE_PER_MUSICIAN : Math.max(0,numberValue('feePerMusician'));
-}
 function setSignedClass(id,value){var n=byId(id);if(!n)return;n.classList.toggle('good',value>=0);n.classList.toggle('bad',value<0)}
 function formulaChanged(){var f=byId('formula'),c=byId('customFormulaField'),isCustom=f&&f.value==='Autre';if(c)c.classList.toggle('visible',isCustom);calculate()}
 function tableFormulaLabel(formula,net){return formula==='Autre'?'Autre — '+euro(net):formula}
 function updateSummaryTable(data){
   byId('tableFormula').textContent=tableFormulaLabel(data.formula,data.net);
-  byId('tableMusicians').textContent=String(data.musicians);
-  byId('tableFeePerMusician').textContent=euro(data.feePerMusician);
+  const groups = [data, ...data.additionalMusicianGroups];
+  byId('tableMusicians').textContent = groups.reduce((sum, group) => sum + group.musicians, 0);
+  byId('tableFeePerMusician').textContent = groups.length === 1 ? euro(data.feePerMusician)
+    : groups.map(group => group.musicians + ' × ' + euro(group.feePerMusician)).join(' + ');
   byId('tableCost4').textContent=euro(data.cost4);
   byId('tableCost5').textContent=euro(data.cost5);
   byId('tableCost6').textContent=euro(data.cost6);
   byId('tableCost7').textContent=euro(data.cost7);
   byId('tableNet').textContent=euro(data.net);
 }
-function changeMusicians(delta){var i=byId('musicians');if(!i)return;var c=Math.round(numberValue('musicians'));if(c<0)c=0;i.value=Math.max(0,c+delta);calculate()}
 function readHistory(key=HISTORY_KEY){try{var p=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(p)?p:(Array.isArray(p.items)?p.items:[])}catch(e){return[]}}
 function writeHistory(h){
   try{
@@ -497,7 +505,7 @@ function updateBilling(){
     renderHistory();
   }
 }
-function loadBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item||!item.data)return;var d=item.data,f=d.formula||'La courte Swing',node=byId('formula');if(node){var exists=Array.prototype.some.call(node.options,function(o){return o.value===f});node.value=exists?f:'Autre'}loadDiscount(d);byId('customRate').value=Number(d.customRate||0);byId('musicians').value=Number(d.musicians||0);byId('feePerMusician').value=d.feePerMusician??DEFAULT_FEE_PER_MUSICIAN;byId('cost4').value=Number(d.cost4||0);byId('cost5').value=Number(d.cost5||0);byId('cost6').value=Number(d.cost6||0);byId('cost7').value=Number(d.cost7||0);formulaChanged();loadQuoteFields(item.quote);setActiveBilling(item);byId('expenseFields').open=Boolean(d.cost4||d.cost5||d.cost6||d.cost7);showPanel(0)}
+function loadBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item||!item.data)return;var d=item.data,f=d.formula||'La courte Swing',node=byId('formula');if(node){var exists=Array.prototype.some.call(node.options,function(o){return o.value===f});node.value=exists?f:'Autre'}loadDiscount(d);byId('customRate').value=Number(d.customRate||0);loadMusicianGroups(d);byId('cost4').value=Number(d.cost4||0);byId('cost5').value=Number(d.cost5||0);byId('cost6').value=Number(d.cost6||0);byId('cost7').value=Number(d.cost7||0);formulaChanged();loadQuoteFields(item.quote);setActiveBilling(item);byId('expenseFields').open=Boolean(d.cost4||d.cost5||d.cost6||d.cost7);showPanel(0)}
 function renameBilling(id){var h=readHistory(),item=h.find(function(e){return e.id===id});if(!item)return;var name=prompt('Nouveau nom :',item.name||'Facturation');if(name===null)return;name=name.trim();if(!name){alert('Le nom ne peut pas être vide.');return}item.name=name;if(writeHistory(h)){
   if(item.id===activeBillingId)setActiveBilling(item);
   renderHistory();
@@ -588,7 +596,8 @@ function showPanel(index, focus=false){
 function resetRecipeCalculation(){
   byId('formula').selectedIndex=0;
   loadDiscount();
-  for(const field of ['customRate','musicians','feePerMusician','cost4','cost5','cost6','cost7']){
+  loadMusicianGroups();
+  for(const field of ['customRate','cost4','cost5','cost6','cost7']){
     byId(field).value=byId(field).defaultValue;
   }
   byId('expenseFields').open=false;
@@ -598,6 +607,7 @@ function resetRecipeCalculation(){
   showPanel(0,true);
 }
 function initialize(){
+  initializeMusicianGroups();
   formulaChanged();
   initializeQuote();
   renderHistory();
