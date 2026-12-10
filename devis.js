@@ -296,7 +296,7 @@ async function createQuotePdf(fields, data, iban, logoBytes, regularFontBytes, b
   let senderY = 229;
   const sender = invoice
     ? ['Jean Lorilleux', fields.invoiceIssuerAddress, 'SIRET · 10428638000019']
-    : ['Jean Lorilleux · Paris 15', 'SIRET · 10428638000019'];
+    : ['Paris 15', 'SIRET · 10428638000019'];
   for (const value of sender) {
     for (const line of wrap(value, 220, 10)) {
       text(line, margin, senderY, {size: 10, color: muted});
