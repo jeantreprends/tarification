@@ -87,6 +87,11 @@ select { appearance: none; padding-right: 2.05rem; background-image: linear-grad
 #discountField { max-width: 13rem; margin-top: .55rem; }
 .musician-group + .musician-group { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--line); }
 #addMusicianGroup, .remove-group { justify-self: start; }
+#addMusicianGroup { background: transparent; color: var(--muted); border: 0; padding: .25rem 0; min-height: 1.75rem; font-size: .84rem; }
+#addMusicianGroup:hover, #addMusicianGroup:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: .18em; }
+@media (pointer: coarse) { #addMusicianGroup { min-height: 2.75rem; } }
+.other-expense { margin: 0; padding: 0; min-width: 0; border: 0; }
+.other-expense legend { width: 100%; padding: .7rem 0 .45rem; border-top: 1px solid var(--line); font-weight: 700; }
 .remove-group { background: transparent; color: var(--muted); border: 0; padding: .2rem 0; font-size: .82rem; text-decoration: underline; text-underline-offset: .18em; }
 .musician-control { display: grid; grid-template-columns: 2.8rem 1fr 2.8rem; gap: .3rem; }
 .musician-control input { text-align: center; appearance: textfield; }
@@ -169,7 +174,7 @@ dialog form { display: grid; gap: 1rem; }
 </style>
 <script defer src="musiciens.js"></script>
 <script defer src="tarif.js?v=groupes-musiciens"></script>
-<script defer src="devis.js?v=puces-devis"></script>
+<script defer src="devis.js?v=autres-frais"></script>
 </head>
 <body>
 <header class="masthead">
@@ -232,7 +237,7 @@ dialog form { display: grid; gap: 1rem; }
             <button type="button" class="remove-group full" hidden>Retirer ce groupe</button>
           </div>
         </template>
-        <button id="addMusicianGroup" class="history-btn full" type="button">+ Ajouter un groupe de musiciens</button>
+        <button id="addMusicianGroup" class="full" type="button">+ Ajouter un groupe de musiciens</button>
         </div>
       </section>
       <details class="card" id="expenseFields">
@@ -250,10 +255,23 @@ dialog form { display: grid; gap: 1rem; }
           <label for="cost6">Trains</label>
           <div class="currency-input"><input id="cost6" type="number" min="0" step="0.01" value="0" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
         </div>
-        <div class="field">
-          <label for="cost7">Autres frais</label>
-          <div class="currency-input"><input id="cost7" type="number" min="0" step="0.01" value="0" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
-        </div>
+        <fieldset class="other-expense full">
+          <legend>Autres frais</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="cost7Title">Titre sur le devis</label>
+              <input id="cost7Title" maxlength="100" placeholder="Autres frais">
+            </div>
+            <div class="field">
+              <label for="cost7">Montant</label>
+              <div class="currency-input"><input id="cost7" type="number" min="0" step="0.01" value="0" inputmode="decimal" oninput="calculate()" onchange="calculate()"><span class="currency-symbol">€</span></div>
+            </div>
+            <div class="field full">
+              <label for="cost7Details">Détail (facultatif)</label>
+              <input id="cost7Details" maxlength="220" placeholder="Ex. Location d’un ampli et de deux micros">
+            </div>
+          </div>
+        </fieldset>
         </div>
       </details>
       <details class="card" id="tableCard">

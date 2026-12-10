@@ -6,6 +6,10 @@ const quoteFieldIds = [
   'quoteTaxNote', 'quoteIban', 'invoiceNumber', 'invoiceClientType', 'invoiceDate',
   'invoiceDue', 'invoicePaid', 'invoiceOrder', 'invoiceIssuerAddress'
 ];
+const otherExpenseInputs = [
+  ['cost7Title', 'quoteOther'],
+  ['cost7Details', 'quoteOtherDetails']
+];
 const quoteIbanKey = 'tarification-quote-iban-v1';
 function quoteIbanStorageKey() {
   return typeof billingStorageKey === 'function' ? billingStorageKey(quoteIbanKey) : quoteIbanKey;
@@ -26,6 +30,9 @@ function loadQuoteFields(data) {
   for (const id of quoteFieldIds) {
     const input = byId(id);
     if (input) input.value = data?.[id] || '';
+  }
+  for (const [calculationId, quoteId] of otherExpenseInputs) {
+    byId(calculationId).value = byId(quoteId).value;
   }
   const quoteNumber = byId('quoteNumber');
   if (quoteNumber) {
@@ -523,6 +530,12 @@ function initializeQuote() {
   invoiceNumber?.addEventListener('blur', () => {
     invoiceNumber.value = invoiceReference(invoiceNumber.value);
   });
+  for (const [calculationId, quoteId] of otherExpenseInputs) {
+    const calculationInput = byId(calculationId);
+    const quoteInput = byId(quoteId);
+    calculationInput.addEventListener('input', () => { quoteInput.value = calculationInput.value; });
+    quoteInput.addEventListener('input', () => { calculationInput.value = quoteInput.value; });
+  }
   const cost = byId('cost7');
   cost.addEventListener('input', refreshQuoteOtherField);
   cost.addEventListener('change', refreshQuoteOtherField);
