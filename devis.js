@@ -159,20 +159,6 @@ function frenchQuoteDate(value) {
   return value.split('-').reverse().join('/');
 }
 
-function quoteAmounts(data) {
-  const cents = amount => Math.round(amount * 100);
-  const service = cents(data.formula === 'Autre' ? data.customRate : rates[data.formula] || 0);
-  const travel = [
-    {label: 'Essence + péages', cents: cents(data.cost4)},
-    {label: 'Van', cents: cents(data.cost5)},
-    {label: 'Trains', cents: cents(data.cost6)}
-  ].filter(line => line.cents !== 0);
-  const transport = travel.reduce((total, line) => total + line.cents, 0);
-  const other = cents(data.cost7);
-  const total = service + transport + other;
-  return {service, travel, transport, other, total, deposit: Math.round(total * 3 / 10000) * 1000};
-}
-
 async function createQuotePdf(fields, data, iban, logoBytes, regularFontBytes, boldFontBytes, invoice = null) {
   const {PDFDocument, rgb} = PDFLib;
   const pdf = await PDFDocument.create();
@@ -333,7 +319,11 @@ async function createQuotePdf(fields, data, iban, logoBytes, regularFontBytes, b
 
   const eventDetails = [dateLabel(fields.quoteEventDate), fields.quoteLocation, fields.quoteDescription].filter(Boolean).join(' · ');
   const serviceDetails = [data.formula !== 'Autre' && ('Formule : ' + data.formula), eventDetails].filter(Boolean);
-  feeRow('Animation musicale · ' + fields.quoteEvent, serviceDetails, amounts.service, 13);
+  if (amounts.discountRate) {
+    serviceDetails.push('Remise de ' + amounts.discountRate.toLocaleString('fr-FR') + ' % sur ' +
+      currency(amounts.service) + ' (' + currency(-amounts.discount) + ')');
+  }
+  feeRow('Animation musicale · ' + fields.quoteEvent, serviceDetails, amounts.netService, 13);
   if (amounts.travel.length) {
     const travel = amounts.travel.map(line => line.label + ' ' + compactCurrency.format(line.cents / 100)).join('  ·  ');
     feeRow('Transport', [travel], amounts.transport);
