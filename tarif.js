@@ -34,8 +34,7 @@ function currentBillingData() {
     cost4: numberValue('cost4'),
     cost5: numberValue('cost5'),
     cost6: numberValue('cost6'),
-    cost7: numberValue('cost7'),
-    actual: numberValue('actual')
+    cost7: numberValue('cost7')
   };
 }
 
@@ -57,8 +56,6 @@ function calculate() {
   const net = amounts.netService / 100;
   const margin = net - fees;
   const marginPct = invoice ? margin / invoice * 100 : 0;
-  const realMargin = data.actual - costs - fees;
-  const realMarginPct = data.actual ? realMargin / data.actual * 100 : 0;
 
   byId('discountField').hidden = !data.discountEnabled;
   byId('discountRow').hidden = !amounts.discountRate;
@@ -71,14 +68,10 @@ function calculate() {
   byId('invoice').textContent = euro(invoice);
   byId('margin').textContent = euro(margin);
   byId('marginPct').textContent = percent(marginPct);
-  byId('realMargin').textContent = euro(realMargin);
-  byId('realMarginPct').textContent = percent(realMarginPct);
   setSignedClass('margin', margin);
   setSignedClass('marginPct', marginPct);
-  setSignedClass('realMargin', realMargin);
-  setSignedClass('realMarginPct', realMarginPct);
 
   if (typeof updateSummaryTable === 'function') {
-    updateSummaryTable({...data, net, realMargin, realMarginPct});
+    updateSummaryTable({...data, net});
   }
 }
